@@ -1,0 +1,6 @@
+{
+  "name": "Trap Trial",
+  "description": "A classic, minimal, offline-playable 2D trap platformer with 54+ trap mechanics, infinite procedural levels, 11 player ranks, and crisp retro controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

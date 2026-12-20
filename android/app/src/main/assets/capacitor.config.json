@@ -1,0 +1,12 @@
+{
+	"appId": "com.traptrial.platformer",
+	"appName": "Trap Trial",
+	"webDir": "dist",
+	"server": {
+		"androidScheme": "https"
+	},
+	"android": {
+		"backgroundColor": "#F7A924",
+		"allowMixedContent": false
+	}
+}

@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+:root {
+  --bg-border: #F7A924;
+  --bg-play: #F7C753;
+  --bg-play-warm: #F4BA41;
+  --ground: #D46608;
+  --ground-dark: #A74704;
+  --trap-maroon: #7A1E08;
+  --trap-red: #B8240E;
+  --devil-bg: #5B0900;
+  --devil-eye: #BE4019;
+  --ink: #2A0B00;
+  --ink-mid: #5A1E04;
+  --door-inner: #C8C6CC;
+  --door-frame: #6B536A;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-border);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.pixel-text {
+  font-family: "Courier New", Courier, ui-monospace, monospace;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.pixel-border {
+  border: 3px solid var(--ink-mid);
+  box-shadow: 0 3px 0 var(--ink-mid);
+}
+
+.pixel-border-pressed:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ink-mid);
+}
+
+.retro-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.retro-scroll::-webkit-scrollbar-track {
+  background: #E8AF38;
+}
+.retro-scroll::-webkit-scrollbar-thumb {
+  background: #7A1E08;
+}
+
+@keyframes rankSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -28px) scale(0.92);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.96);
+  }
+}
+
+.animate-rank-toast {
+  animation: rankSlideIn 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
