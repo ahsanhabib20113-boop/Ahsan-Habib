@@ -2,8 +2,8 @@
 set -euo pipefail
 
 echo "1/4 Building production web bundle..."
-npm install --no-audit --no-fund
-npm run build
+npm install --legacy-peer-deps --no-audit --no-fund
+NODE_ENV=production npm run build
 
 echo "2/4 Syncing web assets into native Android project..."
 if [ ! -d "android" ]; then

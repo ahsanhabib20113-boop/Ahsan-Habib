@@ -29,7 +29,7 @@ This project already includes the native `android/` project (`com.traptrial.plat
 
 ### Option B — Local Build (Requires Java 21 + Android SDK 35)
 ```bash
-npm install
+npm install --legacy-peer-deps
 npm run build
 npx cap sync android
 ./scripts/build-android-apk.sh

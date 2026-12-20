@@ -37,8 +37,8 @@ jobs:
 
       - name: Install dependencies and build offline web bundle
         run: |
-          npm install --no-audit --no-fund
-          npm run build
+          npm install --legacy-peer-deps --no-audit --no-fund
+          NODE_ENV=production npm run build
 
       - name: Sync web bundle into native Capacitor Android project
         run: |
@@ -70,9 +70,11 @@ jobs:
           unzip -l "$APK_SRC" | grep -q "assets/public/index.html"
 
           # Verify APK signature with apksigner when available
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose "$APK_SRC"
+          if [ -n "${ANDROID_HOME:-}" ]; then
+            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$APKSIGNER" ]; then
+              "$APKSIGNER" verify --verbose "$APK_SRC"
+            fi
           fi
 
           mkdir -p .build-outputs APK_DOWNLOAD
