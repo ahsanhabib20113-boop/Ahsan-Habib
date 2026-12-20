@@ -1,5 +1,5 @@
 import { PLAYER_H, PLAYER_W } from './physics';
-import type { Particle, PlayerEntity } from './types';
+import type { Particle, PlayerEntity, RemotePlayerState } from './types';
 
 export function createPlayer(x: number, y: number): PlayerEntity {
   return {
@@ -87,12 +87,15 @@ export function spawnCrumbleParticles(x: number, y: number, w: number, color = '
  * Draws the classic black minimalist silhouette character with crisp walk, run,
  * jump, fall, idle breathing, and flipped-gravity poses.
  */
-export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerEntity) {
+export function drawPlayer(
+  ctx: CanvasRenderingContext2D,
+  p: PlayerEntity,
+  color = '#0E0704'
+) {
   if (p.state === 'dead') return;
 
   ctx.save();
   const cx = p.x + p.w * 0.5;
-  const cy = p.y + p.h * 0.5;
 
   // Apply win scale shrink into door
   let winScale = 1;
@@ -103,7 +106,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerEntity) {
   ctx.translate(cx, p.gravityDir === 1 ? p.y + p.h : p.y);
   ctx.scale(p.facing * p.squashX * winScale, p.gravityDir * p.squashY * winScale);
 
-  ctx.fillStyle = '#0E0704';
+  ctx.fillStyle = color;
 
   const speed = Math.abs(p.vx);
   const runCycle = p.animTime * (speed > 170 ? 18 : 13);
@@ -123,11 +126,9 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerEntity) {
 
   // Legs
   if (p.state === 'jump') {
-    // Tucked jumping silhouette
     ctx.fillRect(-5, -8, 4, 7);
     ctx.fillRect(1, -10, 4, 6);
   } else if (p.state === 'fall') {
-    // Falling splayed legs
     ctx.fillRect(-6, -8, 4, 8);
     ctx.fillRect(2, -7, 4, 7);
   } else if (isMoving) {
@@ -135,7 +136,6 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerEntity) {
     ctx.fillRect(-2 + stride, -9, 3.5, 9);
     ctx.fillRect(-2 - stride, -9, 3.5, 9);
   } else {
-    // Standing straight
     ctx.fillRect(-4, -9, 3.5, 9);
     ctx.fillRect(0.5, -9, 3.5, 9);
   }
@@ -165,3 +165,88 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerEntity) {
 
   ctx.restore();
 }
+
+/**
+ * Draws a crisp floating name tag above any player silhouette in multiplayer.
+ */
+export function drawPlayerNameBadge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  name: string,
+  gravityDir: 1 | -1,
+  opts?: { finished?: boolean; dead?: boolean; accentColor?: string }
+) {
+  const cleanName = name.trim();
+  if (!cleanName) return;
+
+  ctx.save();
+  const cx = x + PLAYER_W * 0.5;
+  const tagY = gravityDir === 1 ? y - 8 : y + PLAYER_H + 14;
+  ctx.font = 'bold 10px "Courier New", monospace';
+  ctx.textAlign = 'center';
+  const label = opts?.finished
+    ? `✓ ${cleanName}`
+    : opts?.dead
+    ? `× ${cleanName}`
+    : cleanName;
+  const tw = ctx.measureText(label).width + 8;
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = opts?.finished ? '#047857' : '#2A0B00';
+  ctx.fillRect(cx - tw * 0.5, tagY - 10, tw, 12);
+  if (opts?.accentColor) {
+    ctx.fillStyle = opts.accentColor;
+    ctx.fillRect(cx - tw * 0.5, tagY + 1, tw, 1.5);
+  }
+  ctx.fillStyle = '#FFF5D6';
+  ctx.fillText(label, cx, tagY - 1);
+  ctx.restore();
+}
+
+/**
+ * Draws a connected friend's interpolated ghost silhouette and compact name tag.
+ */
+export function drawRemoteFriend(
+  ctx: CanvasRenderingContext2D,
+  rp: RemotePlayerState & { renderX: number; renderY: number },
+  animTime: number
+) {
+  ctx.save();
+  drawPlayerNameBadge(ctx, rp.renderX, rp.renderY, rp.displayName, rp.gravityDir, {
+    finished: rp.finished,
+    dead: rp.state === 'dead',
+    accentColor: rp.color,
+  });
+
+  if (rp.state === 'dead') {
+    ctx.restore();
+    return;
+  }
+
+  ctx.globalAlpha = rp.finished ? 0.4 : 0.85;
+  const dummy: PlayerEntity = {
+    x: rp.renderX,
+    y: rp.renderY,
+    w: PLAYER_W,
+    h: PLAYER_H,
+    vx: rp.vx,
+    vy: rp.vy,
+    facing: rp.facing,
+    onGround: rp.state !== 'jump' && rp.state !== 'fall',
+    coyoteTimer: 0,
+    jumpBufferTimer: 0,
+    gravityDir: rp.gravityDir,
+    reverseControls: false,
+    lowGravity: false,
+    animTime,
+    state: rp.state,
+    deadTimer: 0,
+    winTimer: rp.finished ? 0.12 : 0,
+    squashX: 1,
+    squashY: 1,
+    standingTrapId: null,
+  };
+  drawPlayer(ctx, dummy, rp.color);
+  ctx.restore();
+}
+

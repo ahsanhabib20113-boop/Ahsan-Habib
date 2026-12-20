@@ -2,7 +2,8 @@ export type ScreenState =
   | 'TITLE_MENU'
   | 'PLAYING'
   | 'PAUSED'
-  | 'LEVEL_SELECT';
+  | 'LEVEL_SELECT'
+  | 'FRIENDS_LOBBY';
 
 export type DifficultyTier =
   | 'Easy'
@@ -267,3 +268,54 @@ export interface EngineSnapshot {
   gravityFlipped: boolean;
   elapsedMs: number;
 }
+
+export type MultiplayerMode = 'race' | 'coop';
+export type RoomStatus = 'lobby' | 'playing' | 'round_over' | 'closed';
+export type PlayerAnimState = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'dead' | 'win';
+
+export interface RoomDoc {
+  roomCode: string;
+  hostUid: string;
+  hostName: string;
+  levelNumber: number;
+  mode: MultiplayerMode;
+  status: RoomStatus;
+  roundId: number;
+  winnerUid: string;
+  winnerName: string;
+  maxPlayers: number;
+  playerCount: number;
+}
+
+export interface RoomPlayerDoc {
+  uid: string;
+  displayName: string;
+  color: string;
+  isHost: boolean;
+  ready: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: -1 | 1;
+  state: PlayerAnimState;
+  gravityDir: -1 | 1;
+  deaths: number;
+  finished: boolean;
+}
+
+export interface RemotePlayerState {
+  uid: string;
+  displayName: string;
+  color: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: -1 | 1;
+  state: PlayerAnimState;
+  gravityDir: -1 | 1;
+  finished: boolean;
+  deaths: number;
+}
+

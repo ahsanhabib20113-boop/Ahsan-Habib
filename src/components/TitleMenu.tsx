@@ -6,6 +6,7 @@ interface TitleMenuProps {
   onPlay: () => void;
   onContinue: () => void;
   onLevelSelect: () => void;
+  onFriends: () => void;
 }
 
 export const TitleMenu: React.FC<TitleMenuProps> = ({
@@ -13,6 +14,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
   onPlay,
   onContinue,
   onLevelSelect,
+  onFriends,
 }) => {
   const hasProgress = save.completedLevels.length > 0 || save.currentLevel > 1;
 
@@ -114,6 +116,14 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
             className="pixel-text pixel-border pixel-border-pressed w-full cursor-pointer bg-[#F2B83B] py-3 text-sm text-[#2A0B00] transition-colors hover:bg-[#F7C753] sm:text-base whitespace-nowrap"
           >
             LEVEL SELECT
+          </button>
+
+          <button
+            type="button"
+            onClick={onFriends}
+            className="pixel-text pixel-border pixel-border-pressed w-full cursor-pointer bg-[#8C3A06] py-3 text-xs text-[#FFE066] transition-colors hover:bg-[#A34608] sm:text-sm whitespace-nowrap"
+          >
+            PLAY WITH FRIENDS
           </button>
         </div>
       </div>

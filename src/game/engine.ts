@@ -18,7 +18,14 @@ import {
   aabbOverlap,
   shrinkRect,
 } from './physics';
-import { createPlayer, drawPlayer, spawnDeathBurst, spawnJumpDust } from './player';
+import {
+  createPlayer,
+  drawPlayer,
+  drawPlayerNameBadge,
+  drawRemoteFriend,
+  spawnDeathBurst,
+  spawnJumpDust,
+} from './player';
 import { drawTraps, updateTraps } from './traps';
 import type {
   DoorEntity,
@@ -27,6 +34,7 @@ import type {
   LevelData,
   Particle,
   PlayerEntity,
+  RemotePlayerState,
   TrapEntity,
 } from './types';
 
@@ -65,6 +73,15 @@ export class TrapGameEngine {
   private fastTransition = false;
   private hapticsEnabled = true;
 
+  // Optional multiplayer ghost friend overlay (does not affect single-player physics)
+  private multiplayerMode = false;
+  private localColor = '#0E0704';
+  private localName = '';
+  private remotePlayers = new Map<
+    string,
+    RemotePlayerState & { renderX: number; renderY: number }
+  >();
+
   // Signature devil teeth/eyes transition wipe matching the reference video
   private transPhase: TransitionPhase = 'none';
   private transProgress = 0;
@@ -87,6 +104,64 @@ export class TrapGameEngine {
   public setOptions(opts: { fastTransition: boolean; hapticsEnabled: boolean }) {
     this.fastTransition = opts.fastTransition;
     this.hapticsEnabled = opts.hapticsEnabled;
+  }
+
+  public setMultiplayerMode(enabled: boolean) {
+    this.multiplayerMode = enabled;
+    if (!enabled) {
+      this.remotePlayers.clear();
+      this.localColor = '#0E0704';
+      this.localName = '';
+    }
+  }
+
+  public setPlayerColor(color: string) {
+    this.localColor = color || '#0E0704';
+  }
+
+  public setPlayerName(name: string) {
+    this.localName = name.trim();
+  }
+
+  public setRemotePlayers(players: RemotePlayerState[]) {
+    const seen = new Set<string>();
+    for (const rp of players) {
+      seen.add(rp.uid);
+      const prev = this.remotePlayers.get(rp.uid);
+      if (prev) {
+        const jumpDist = Math.hypot(rp.x - prev.renderX, rp.y - prev.renderY);
+        this.remotePlayers.set(rp.uid, {
+          ...rp,
+          renderX: jumpDist > 180 ? rp.x : prev.renderX,
+          renderY: jumpDist > 180 ? rp.y : prev.renderY,
+        });
+      } else {
+        this.remotePlayers.set(rp.uid, {
+          ...rp,
+          renderX: rp.x,
+          renderY: rp.y,
+        });
+      }
+    }
+    for (const uid of Array.from(this.remotePlayers.keys())) {
+      if (!seen.has(uid)) {
+        this.remotePlayers.delete(uid);
+      }
+    }
+  }
+
+  public getPlayerTelemetry() {
+    return {
+      x: this.player.x,
+      y: this.player.y,
+      vx: this.player.vx,
+      vy: this.player.vy,
+      facing: this.player.facing,
+      state: this.player.state,
+      gravityDir: this.player.gravityDir,
+      deaths: this.deathsThisLevel,
+      finished: this.player.state === 'win',
+    };
   }
 
   public setPaused(paused: boolean) {
@@ -165,6 +240,19 @@ export class TrapGameEngine {
       this.callbacks.onAttemptStart(this.level.levelNumber, this.attempt, this.deathsThisLevel);
     }
     this.loadLevelImmediate(this.level.levelNumber, true, this.attempt, this.deathsThisLevel);
+    this.transPhase = 'opening';
+    this.transProgress = 0;
+  }
+
+  /**
+   * Used in multiplayer co-op when a teammate dies: restarts the current level
+   * immediately (even if the local player was already waiting at the exit door)
+   * while preserving the local death counter for monotonic death tracking.
+   */
+  public forceTeamRestart() {
+    this.clearInputs();
+    this.loadLevelImmediate(this.level.levelNumber, true, this.attempt, this.deathsThisLevel);
+    this.transAction = null;
     this.transPhase = 'opening';
     this.transProgress = 0;
   }
@@ -304,13 +392,23 @@ export class TrapGameEngine {
       return;
     }
 
+    // Smoothly interpolate connected friends between network snapshots
+    if (this.multiplayerMode && this.remotePlayers.size > 0) {
+      const alpha = Math.min(1, dt * 8.5);
+      for (const rp of this.remotePlayers.values()) {
+        rp.renderX += (rp.x - rp.renderX) * alpha;
+        rp.renderY += (rp.y - rp.renderY) * alpha;
+      }
+    }
+
     if (p.state === 'win') {
       p.winTimer += dt;
       // Animate door opening glow
       for (const d of this.level.doors) {
         d.openProgress = Math.min(1, d.openProgress + dt * 4);
       }
-      if (p.winTimer >= 0.34) {
+      // In single-player, auto-advance to next level after wipe; in multiplayer, wait for room host!
+      if (!this.multiplayerMode && p.winTimer >= 0.34) {
         this.transAction = 'next';
         this.transPhase = 'closing';
         this.transProgress = 0;
@@ -656,8 +754,29 @@ export class TrapGameEngine {
     );
     drawTraps(ctx, fgTraps);
 
-    // Draw classic black silhouette player
-    drawPlayer(ctx, this.player);
+    // Draw connected friends behind local player
+    if (this.multiplayerMode && this.remotePlayers.size > 0) {
+      for (const rp of this.remotePlayers.values()) {
+        drawRemoteFriend(ctx, rp, this.elapsedTime);
+      }
+    }
+
+    // Draw local silhouette player on top (with floating name badge in multiplayer)
+    drawPlayer(ctx, this.player, this.localColor);
+    if (this.multiplayerMode && this.localName) {
+      drawPlayerNameBadge(
+        ctx,
+        this.player.x,
+        this.player.y,
+        this.localName,
+        this.player.gravityDir,
+        {
+          finished: this.player.state === 'win',
+          dead: this.player.state === 'dead',
+          accentColor: this.localColor,
+        }
+      );
+    }
 
     // Draw crisp square particles
     for (const pt of this.particles) {

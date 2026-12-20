@@ -1,12 +1,25 @@
+import type { User } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { FriendsLobby } from './components/FriendsLobby';
 import { LevelSelect } from './components/LevelSelect';
 import { PauseMenu } from './components/PauseMenu';
 import { RankBadge } from './components/RankBadge';
 import { TitleMenu } from './components/TitleMenu';
 import { TouchControls } from './components/TouchControls';
+import { auth } from './firebase/config';
 import { soundEngine } from './game/audio';
 import { TrapGameEngine } from './game/engine';
 import { getTierForLevel } from './game/levels';
+import {
+  leaveRoom,
+  publishPlayerState,
+  returnRoomToLobby,
+  startMultiplayerRound,
+  subscribeToRoom,
+  subscribeToRoomPlayers,
+} from './game/multiplayer';
 import { getRankForSave } from './game/ranking';
 import {
   ensureLevelRecord,
@@ -19,9 +32,13 @@ import type {
   EngineSnapshot,
   GameSettings,
   RankInfo,
+  RoomDoc,
+  RoomPlayerDoc,
   SaveData,
   ScreenState,
 } from './game/types';
+
+const MP_NAME_KEY = 'trap_trial_mp_name_v1';
 
 export default function App() {
   const [save, setSave] = useState<SaveData>(() => loadSave());
@@ -40,14 +57,91 @@ export default function App() {
     elapsedMs: 0,
   }));
 
+  // Firebase Auth & Friends Multiplayer state (completely optional; single-player stays offline)
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
+  const [activeRoom, setActiveRoom] = useState<RoomDoc | null>(null);
+  const [roomPlayers, setRoomPlayers] = useState<RoomPlayerDoc[]>([]);
+  const [playerName, setPlayerName] = useState<string>(() => {
+    try {
+      return localStorage.getItem(MP_NAME_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [mpAutoAdvanceIn, setMpAutoAdvanceIn] = useState<number | null>(null);
+  const [mpToast, setMpToast] = useState<string | null>(null);
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<TrapGameEngine | null>(null);
   const saveRef = useRef<SaveData>(save);
   const rankToastTimerRef = useRef<number | null>(null);
+  const mpToastTimerRef = useRef<number | null>(null);
+  const lastRoundIdRef = useRef<number>(-1);
+  const lastSyncSigRef = useRef<string>('');
+  const autoAdvanceTriggeredRef = useRef<number>(-1);
+  const lastSeenDeathsRef = useRef<Map<string, number>>(new Map());
+  const teamRestartGraceUntilRef = useRef<number>(0);
+  const activeRoomRef = useRef<RoomDoc | null>(null);
+  const roomPlayersRef = useRef<RoomPlayerDoc[]>([]);
+  const authUserRef = useRef<User | null>(null);
+  const playerNameRef = useRef<string>(playerName);
+
+  const showMpToast = useCallback((msg: string) => {
+    setMpToast(msg);
+    if (mpToastTimerRef.current) window.clearTimeout(mpToastTimerRef.current);
+    mpToastTimerRef.current = window.setTimeout(() => {
+      setMpToast(null);
+    }, 1800);
+  }, []);
 
   useEffect(() => {
     saveRef.current = save;
   }, [save]);
+
+  useEffect(() => {
+    activeRoomRef.current = activeRoom;
+  }, [activeRoom]);
+
+  useEffect(() => {
+    roomPlayersRef.current = roomPlayers;
+  }, [roomPlayers]);
+
+  useEffect(() => {
+    authUserRef.current = authUser;
+  }, [authUser]);
+
+  useEffect(() => {
+    playerNameRef.current = playerName;
+  }, [playerName]);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setAuthUser(u);
+      setAuthReady(true);
+      if (u && !playerNameRef.current && u.displayName) {
+        const first = u.displayName.split(' ')[0].slice(0, 24);
+        setPlayerName(first);
+        try {
+          localStorage.setItem(MP_NAME_KEY, first);
+        } catch {
+          // Ignore storage error
+        }
+      }
+    });
+    return unsub;
+  }, []);
+
+  const handleChangePlayerName = useCallback((name: string) => {
+    const trimmed = name.slice(0, 24);
+    setPlayerName(trimmed);
+    try {
+      localStorage.setItem(MP_NAME_KEY, trimmed);
+    } catch {
+      // Ignore storage error
+    }
+  }, []);
 
   useEffect(() => {
     soundEngine.setEnabled(save.settings.soundEnabled);
@@ -71,6 +165,207 @@ export default function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Subscribe to active multiplayer room & friends list when joined
+  const uid = authUser?.uid;
+  useEffect(() => {
+    if (!authReady || !uid || !activeRoomCode) {
+      setActiveRoom(null);
+      setRoomPlayers([]);
+      lastRoundIdRef.current = -1;
+      return;
+    }
+
+    const unsubRoom = subscribeToRoom(
+      activeRoomCode,
+      (room) => {
+        if (!room) {
+          setActiveRoom(null);
+          setActiveRoomCode(null);
+          setRoomPlayers([]);
+          lastRoundIdRef.current = -1;
+          setScreen((prev) => (prev === 'PLAYING' || prev === 'PAUSED' ? 'FRIENDS_LOBBY' : prev));
+          return;
+        }
+        setActiveRoom(room);
+
+        if (room.status === 'playing' && room.roundId !== lastRoundIdRef.current) {
+          lastRoundIdRef.current = room.roundId;
+          autoAdvanceTriggeredRef.current = -1;
+          lastSeenDeathsRef.current.clear();
+          teamRestartGraceUntilRef.current = Date.now() + 1200;
+          setMpAutoAdvanceIn(null);
+          setMpToast(null);
+          lastSyncSigRef.current = '';
+          setScreen('PLAYING');
+          if (engineRef.current) {
+            engineRef.current.setMultiplayerMode(true);
+            engineRef.current.loadLevel(room.levelNumber, false, 0, 0);
+          }
+          // Reset own player doc for the new round
+          void publishPlayerState(room.roomCode, uid, {
+            x: 68,
+            y: 278,
+            vx: 0,
+            vy: 0,
+            facing: 1,
+            state: 'idle',
+            gravityDir: 1,
+            deaths: 0,
+            finished: false,
+          });
+        } else if (room.status === 'lobby') {
+          setMpToast(null);
+          setScreen((prev) => (prev === 'PLAYING' || prev === 'PAUSED' ? 'FRIENDS_LOBBY' : prev));
+        }
+      },
+      (err) => {
+        console.warn('Room listener error:', err);
+      }
+    );
+
+    const unsubPlayers = subscribeToRoomPlayers(
+      activeRoomCode,
+      (list) => {
+        setRoomPlayers(list);
+      },
+      (err) => {
+        console.warn('Players listener error:', err);
+      }
+    );
+
+    return () => {
+      unsubRoom();
+      unsubPlayers();
+    };
+  }, [authReady, uid, activeRoomCode]);
+
+  // Push remote friends' positions into engine for smooth canvas interpolation
+  useEffect(() => {
+    if (!engineRef.current) return;
+    if (!activeRoomCode || !uid) {
+      engineRef.current.setMultiplayerMode(false);
+      return;
+    }
+    engineRef.current.setMultiplayerMode(true);
+    const me = roomPlayers.find((p) => p.uid === uid);
+    if (me) {
+      engineRef.current.setPlayerColor(me.color);
+      engineRef.current.setPlayerName(me.displayName);
+    } else if (playerName) {
+      engineRef.current.setPlayerName(playerName);
+    }
+    engineRef.current.setRemotePlayers(
+      roomPlayers
+        .filter((p) => p.uid !== uid)
+        .map((p) => ({
+          uid: p.uid,
+          displayName: p.displayName,
+          color: p.color,
+          x: p.x,
+          y: p.y,
+          vx: p.vx,
+          vy: p.vy,
+          facing: p.facing,
+          state: p.state,
+          gravityDir: p.gravityDir,
+          finished: p.finished,
+          deaths: p.deaths,
+        }))
+    );
+  }, [activeRoomCode, uid, roomPlayers, playerName, screen]);
+
+  // Shared team death rule: if ANY teammate dies mid-level (even if another player already reached the door),
+  // restart the current level TOGETHER for everyone!
+  useEffect(() => {
+    if (!activeRoomCode || !uid || activeRoom?.status !== 'playing' || screen !== 'PLAYING') {
+      return;
+    }
+
+    const inGrace = Date.now() < teamRestartGraceUntilRef.current;
+    let triggerFrom: string | null = null;
+
+    for (const p of roomPlayers) {
+      if (p.uid === uid) continue;
+      const prev = lastSeenDeathsRef.current.get(p.uid);
+      if (prev === undefined || inGrace) {
+        lastSeenDeathsRef.current.set(p.uid, p.deaths);
+        continue;
+      }
+      if (p.deaths > prev) {
+        lastSeenDeathsRef.current.set(p.uid, p.deaths);
+        triggerFrom = p.displayName;
+      }
+    }
+
+    if (triggerFrom && engineRef.current) {
+      engineRef.current.forceTeamRestart();
+      lastSyncSigRef.current = '';
+      setMpAutoAdvanceIn(null);
+      showMpToast(`${triggerFrom} DIED — RESTARTING TOGETHER!`);
+      const t = engineRef.current.getPlayerTelemetry();
+      void publishPlayerState(activeRoomCode, uid, {
+        ...t,
+        vx: 0,
+        vy: 0,
+        state: 'idle',
+        finished: false,
+      });
+    }
+  }, [activeRoomCode, uid, activeRoom?.status, screen, roomPlayers, showMpToast]);
+
+  // Auto-advance ALL players together to the next level ONLY once EVERY player reaches the door
+  const finishedCount = roomPlayers.filter((p) => p.finished).length;
+  const allFinished =
+    Boolean(activeRoomCode && activeRoom?.status === 'playing') &&
+    roomPlayers.length > 0 &&
+    finishedCount === roomPlayers.length &&
+    Date.now() >= teamRestartGraceUntilRef.current;
+
+  useEffect(() => {
+    if (!allFinished || !activeRoom || !uid) {
+      setMpAutoAdvanceIn(null);
+      return;
+    }
+
+    setMpAutoAdvanceIn(2);
+    const t1 = window.setTimeout(() => setMpAutoAdvanceIn(1), 900);
+    const t2 = window.setTimeout(() => {
+      setMpAutoAdvanceIn(0);
+      const isRoomHost = activeRoom.hostUid === uid;
+      if (isRoomHost && autoAdvanceTriggeredRef.current !== activeRoom.roundId) {
+        autoAdvanceTriggeredRef.current = activeRoom.roundId;
+        void startMultiplayerRound(
+          activeRoom.roomCode,
+          activeRoom.levelNumber + 1,
+          activeRoom.roundId + 1
+        );
+      }
+    }, 1700);
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [allFinished, activeRoom?.roomCode, activeRoom?.levelNumber, activeRoom?.roundId, activeRoom?.hostUid, uid]);
+
+  // Quota-safe throttled multiplayer telemetry publisher (350ms, skips no-op writes)
+  useEffect(() => {
+    if (!activeRoomCode || !uid || screen !== 'PLAYING' || activeRoom?.status !== 'playing') {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      const t = engine.getPlayerTelemetry();
+      const sig = `${Math.round(t.x)}:${Math.round(t.y)}:${t.facing}:${t.state}:${t.gravityDir}:${t.deaths}:${t.finished ? 1 : 0}`;
+      if (sig === lastSyncSigRef.current) return;
+      lastSyncSigRef.current = sig;
+      void publishPlayerState(activeRoomCode, uid, t);
+    }, 350);
+
+    return () => window.clearInterval(timer);
+  }, [activeRoomCode, uid, screen, activeRoom?.status]);
 
   const commitSave = useCallback((mutator: (draft: SaveData) => void) => {
     const prev = saveRef.current;
@@ -99,6 +394,7 @@ export default function App() {
     }
   }, []);
 
+  const isMultiplayerActive = Boolean(activeRoomCode && activeRoom);
   const gameMounted = screen === 'PLAYING' || screen === 'PAUSED';
 
   useEffect(() => {
@@ -108,12 +404,15 @@ export default function App() {
       return;
     }
 
-    const startTarget = isLevelUnlocked(saveRef.current, saveRef.current.currentLevel)
+    const startTarget = activeRoomRef.current
+      ? activeRoomRef.current.levelNumber
+      : isLevelUnlocked(saveRef.current, saveRef.current.currentLevel)
       ? saveRef.current.currentLevel
       : 1;
 
     const engine = new TrapGameEngine(canvasRef.current, startTarget, {
       onAttemptStart: (level) => {
+        if (activeRoomRef.current) return;
         commitSave((draft) => {
           if (!isLevelUnlocked(draft, level)) return;
           draft.currentLevel = level;
@@ -123,7 +422,21 @@ export default function App() {
           rec.lastPlayedAt = Date.now();
         });
       },
-      onPlayerDie: (level) => {
+      onPlayerDie: (level, deathsThisLevel) => {
+        const room = activeRoomRef.current;
+        const user = authUserRef.current;
+        if (room && user) {
+          const t = engineRef.current?.getPlayerTelemetry();
+          if (t) {
+            void publishPlayerState(room.roomCode, user.uid, {
+              ...t,
+              state: 'dead',
+              deaths: deathsThisLevel,
+              finished: false,
+            });
+          }
+          return;
+        }
         commitSave((draft) => {
           draft.totalDeaths += 1;
           draft.currentStreak = 0;
@@ -133,6 +446,21 @@ export default function App() {
         });
       },
       onLevelComplete: (level, timeMs) => {
+        const room = activeRoomRef.current;
+        const user = authUserRef.current;
+        if (room && user) {
+          const t = engineRef.current?.getPlayerTelemetry();
+          if (t) {
+            void publishPlayerState(room.roomCode, user.uid, {
+              ...t,
+              state: 'win',
+              finished: true,
+            });
+          }
+          // Keep the exact same live unobstructed playfield for everyone until ALL finish!
+          return;
+        }
+
         commitSave((draft) => {
           // Strict sequential completion verification: only accept completion of an unlocked level
           if (!isLevelUnlocked(draft, level)) return;
@@ -168,6 +496,16 @@ export default function App() {
       fastTransition: saveRef.current.settings.fastTransition,
       hapticsEnabled: saveRef.current.settings.hapticsEnabled,
     });
+    if (activeRoomRef.current) {
+      engine.setMultiplayerMode(true);
+      const me = roomPlayersRef.current.find((p) => p.uid === authUserRef.current?.uid);
+      if (me) {
+        engine.setPlayerColor(me.color);
+        engine.setPlayerName(me.displayName);
+      } else if (playerNameRef.current) {
+        engine.setPlayerName(playerNameRef.current);
+      }
+    }
     engine.start();
     engineRef.current = engine;
 
@@ -179,8 +517,9 @@ export default function App() {
   }, [gameMounted]);
 
   useEffect(() => {
-    engineRef.current?.setPaused(screen !== 'PLAYING');
-  }, [screen]);
+    const roundPaused = isMultiplayerActive && activeRoom?.status === 'round_over';
+    engineRef.current?.setPaused(screen !== 'PLAYING' || roundPaused);
+  }, [screen, isMultiplayerActive, activeRoom?.status]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -245,22 +584,49 @@ export default function App() {
     };
   }, [screen]);
 
-  // Strict guard: impossible to enter any locked level via UI or URL manipulation
+  // Strict guard: impossible to enter any locked level in single-player via UI or manipulation
   const startLevel = (levelNumber: number) => {
     const requested = Math.max(1, Math.floor(levelNumber));
     if (!isLevelUnlocked(saveRef.current, requested)) {
       soundEngine.trap();
       return;
     }
+    setActiveRoomCode(null);
+    setActiveRoom(null);
+    setRoomPlayers([]);
+    lastRoundIdRef.current = -1;
     soundEngine.unlock();
     soundEngine.click();
     commitSave((draft) => {
       draft.currentLevel = requested;
     });
     if (engineRef.current) {
+      engineRef.current.setMultiplayerMode(false);
       engineRef.current.loadLevel(requested, true, 0, 0);
     }
     setScreen('PLAYING');
+  };
+
+  const handleLeaveRoom = async () => {
+    if (activeRoomCode && authUser) {
+      await leaveRoom(activeRoomCode, authUser.uid);
+    }
+    setActiveRoomCode(null);
+    setActiveRoom(null);
+    setRoomPlayers([]);
+    setMpToast(null);
+    setMpAutoAdvanceIn(null);
+    lastSeenDeathsRef.current.clear();
+    lastRoundIdRef.current = -1;
+    engineRef.current?.setMultiplayerMode(false);
+    setScreen('TITLE_MENU');
+  };
+
+  const handleHostReturnLobby = async () => {
+    if (!activeRoom) return;
+    soundEngine.click();
+    await returnRoomToLobby(activeRoom.roomCode);
+    setScreen('FRIENDS_LOBBY');
   };
 
   const handleControlChange = useCallback((key: 'left' | 'right' | 'jump', pressed: boolean) => {
@@ -281,6 +647,8 @@ export default function App() {
     setPrevScreen(screen === 'PLAYING' ? 'PAUSED' : screen);
     setScreen('LEVEL_SELECT');
   };
+
+  const isHost = Boolean(authUser && activeRoom && activeRoom.hostUid === authUser.uid);
 
   return (
     <div className="relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-[#F7A924]">
@@ -309,7 +677,33 @@ export default function App() {
             onPlay={() => startLevel(1)}
             onContinue={() => startLevel(save.currentLevel)}
             onLevelSelect={openLevelSelect}
+            onFriends={() => {
+              soundEngine.unlock();
+              soundEngine.click();
+              setScreen('FRIENDS_LOBBY');
+            }}
           />
+        )}
+
+        {screen === 'FRIENDS_LOBBY' && (
+          <ErrorBoundary onReset={() => setScreen('TITLE_MENU')}>
+            <FriendsLobby
+              user={authUser}
+              authReady={authReady}
+              activeRoom={activeRoom}
+              players={roomPlayers}
+              playerName={playerName}
+              onChangePlayerName={handleChangePlayerName}
+              onJoinedRoom={(code) => {
+                setActiveRoomCode(code);
+              }}
+              onLeaveRoom={handleLeaveRoom}
+              onBack={() => {
+                soundEngine.click();
+                setScreen('TITLE_MENU');
+              }}
+            />
+          </ErrorBoundary>
         )}
 
         {screen === 'LEVEL_SELECT' && (
@@ -333,7 +727,7 @@ export default function App() {
                 style={{ imageRendering: 'pixelated' }}
               />
 
-              {/* Ultra-clean minimal HUD: Pause, Sound toggle, and LEVEL number ONLY (no attempt/fail/skip) */}
+              {/* Ultra-clean minimal HUD: Pause, Sound toggle, optional Room badge, and LEVEL number */}
               <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between px-3 pt-2.5 sm:px-4 sm:pt-3">
                 <div className="pointer-events-auto flex items-center gap-2">
                   <button
@@ -371,7 +765,12 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs font-black tabular-nums tracking-wider text-[#4A1800] sm:text-sm">
+                <div className="flex items-center gap-2 text-xs font-black tabular-nums tracking-wider text-[#4A1800] sm:text-sm">
+                  {activeRoom && (
+                    <span className="border-2 border-[#661400] bg-[#F7C753]/90 px-2 py-0.5 font-mono text-[10px] text-[#661400] sm:text-xs">
+                      {activeRoom.roomCode} · {finishedCount}/{roomPlayers.length} ✓
+                    </span>
+                  )}
                   <span>LEVEL: {snapshot.levelNumber}</span>
                 </div>
               </div>
@@ -383,6 +782,31 @@ export default function App() {
                     : snapshot.gravityFlipped
                     ? 'GRAVITY FLIPPED'
                     : 'LOW GRAVITY'}
+                </div>
+              )}
+
+              {/* Subtle non-blocking top status strip (never hides the live game view!) */}
+              {mpToast && activeRoom?.status === 'playing' && !allFinished && (
+                <div className="pointer-events-none absolute left-1/2 top-11 z-30 -translate-x-1/2 whitespace-nowrap border-2 border-[#2A0B00] bg-[#661400]/95 px-3 py-1 text-[10px] font-black tracking-wider text-[#FFE066] sm:text-xs">
+                  {mpToast}
+                </div>
+              )}
+
+              {!mpToast && activeRoom?.status === 'playing' && finishedCount > 0 && !allFinished && (
+                <div className="pointer-events-none absolute left-1/2 top-11 z-30 max-w-[94%] -translate-x-1/2 truncate border-2 border-[#2A0B00] bg-[#2A0B00]/90 px-3 py-1 text-[10px] font-black tracking-wider text-[#FFF5D6] sm:text-xs">
+                  <span className="text-[#4ADE80]">
+                    ✓ {roomPlayers.filter((p) => p.finished).map((p) => p.displayName).join(', ')} COMPLETED
+                  </span>
+                  <span className="mx-1.5 text-[#F7C753]">·</span>
+                  <span className="text-[#FFCB57]">
+                    {roomPlayers.filter((p) => !p.finished).map((p) => p.displayName).join(', ')} LEFT
+                  </span>
+                </div>
+              )}
+
+              {allFinished && activeRoom?.status === 'playing' && (
+                <div className="pointer-events-none absolute left-1/2 top-11 z-30 -translate-x-1/2 whitespace-nowrap border-2 border-[#2A0B00] bg-[#047857]/95 px-3.5 py-1 text-[11px] font-black tracking-wider text-[#FFF5D6] sm:text-xs">
+                  NEXT LEVEL {activeRoom.levelNumber + 1} IN {Math.max(1, mpAutoAdvanceIn ?? 1)}...
                 </div>
               )}
             </div>
@@ -398,6 +822,7 @@ export default function App() {
             {screen === 'PAUSED' && (
               <PauseMenu
                 snapshot={snapshot}
+                roomCode={activeRoom?.roomCode ?? null}
                 onResume={() => {
                   soundEngine.click();
                   setScreen('PLAYING');
@@ -408,9 +833,25 @@ export default function App() {
                   engineRef.current?.restartLevel(true);
                 }}
                 onLevelSelect={openLevelSelect}
+                onBackToLobby={
+                  activeRoom
+                    ? () => {
+                        soundEngine.click();
+                        if (isHost) {
+                          void handleHostReturnLobby();
+                        } else {
+                          setScreen('FRIENDS_LOBBY');
+                        }
+                      }
+                    : undefined
+                }
                 onMainMenu={() => {
                   soundEngine.click();
-                  setScreen('TITLE_MENU');
+                  if (activeRoom) {
+                    void handleLeaveRoom();
+                  } else {
+                    setScreen('TITLE_MENU');
+                  }
                 }}
               />
             )}
@@ -420,3 +861,4 @@ export default function App() {
     </div>
   );
 }
+

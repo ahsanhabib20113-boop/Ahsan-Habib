@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "A shared Trap Trial multiplayer room identified by a 6-character shareable room code.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$",
+          "description": "6-character uppercase room code matching the document ID."
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the player who created the room."
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Display name of the host player (non-PII)."
+        },
+        "levelNumber": {
+          "type": "integer",
+          "description": "Active Trap Trial level number for the room (1 to 9999)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["race", "coop"],
+          "description": "Multiplayer rule mode: race (first to door wins) or coop (everyone reaches the door)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["lobby", "playing", "round_over", "closed"],
+          "description": "Lifecycle status of the room."
+        },
+        "roundId": {
+          "type": "integer",
+          "description": "Monotonically increasing round counter for synchronized restarts/level advances."
+        },
+        "winnerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the player who cleared the round first, or empty string."
+        },
+        "winnerName": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Display name of the round winner, or empty string."
+        },
+        "maxPlayers": {
+          "type": "integer",
+          "description": "Maximum allowed players in this room (2 to 6)."
+        },
+        "playerCount": {
+          "type": "integer",
+          "description": "Current number of active player docs in the room subcollection (0 to 6)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when room was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest room mutation."
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "hostName",
+        "levelNumber",
+        "mode",
+        "status",
+        "roundId",
+        "winnerUid",
+        "winnerName",
+        "maxPlayers",
+        "playerCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "Live state of a single player inside a multiplayer room.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated UID of the player matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Short display nickname shown above the character silhouette."
+        },
+        "color": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Hex color assigned to this player's silhouette."
+        },
+        "isHost": {
+          "type": "boolean",
+          "description": "True if this player matches the parent room hostUid."
+        },
+        "ready": {
+          "type": "boolean",
+          "description": "Whether the player is marked ready in the lobby."
+        },
+        "x": {
+          "type": "number",
+          "description": "World X coordinate (-100 to 1100)."
+        },
+        "y": {
+          "type": "number",
+          "description": "World Y coordinate (-120 to 560)."
+        },
+        "vx": {
+          "type": "number",
+          "description": "Horizontal velocity (-800 to 800)."
+        },
+        "vy": {
+          "type": "number",
+          "description": "Vertical velocity (-1200 to 1200)."
+        },
+        "facing": {
+          "type": "integer",
+          "enum": [-1, 1],
+          "description": "Horizontal facing direction."
+        },
+        "state": {
+          "type": "string",
+          "enum": ["idle", "walk", "run", "jump", "fall", "dead", "win"],
+          "description": "Current player animation state."
+        },
+        "gravityDir": {
+          "type": "integer",
+          "enum": [-1, 1],
+          "description": "Current gravity orientation."
+        },
+        "deaths": {
+          "type": "integer",
+          "description": "Deaths accumulated in this round (0 to 9999)."
+        },
+        "finished": {
+          "type": "boolean",
+          "description": "True once the player reached the exit door in the current round."
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the player joined."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest state update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "color",
+        "isHost",
+        "ready",
+        "x",
+        "y",
+        "vx",
+        "vy",
+        "facing",
+        "state",
+        "gravityDir",
+        "deaths",
+        "finished",
+        "joinedAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomCode}": {
+      "schema": { "$ref": "Room" },
+      "description": "Shared multiplayer game rooms keyed by exact 6-character code. Single-document get only (no list scraping)."
+    },
+    "/rooms/{roomCode}/players/{uid}": {
+      "schema": { "$ref": "RoomPlayer" },
+      "description": "Active players inside a room, readable only by room members and writable only by the owning player."
+    }
+  }
+}
