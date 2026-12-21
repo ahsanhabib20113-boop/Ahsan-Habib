@@ -285,6 +285,9 @@ export interface RoomDoc {
   winnerName: string;
   maxPlayers: number;
   playerCount: number;
+  soundEventSeq: number;
+  soundKey: string;
+  soundSender: string;
 }
 
 export interface RoomPlayerDoc {

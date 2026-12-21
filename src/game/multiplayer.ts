@@ -1,4 +1,3 @@
-import type { User } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -29,6 +28,12 @@ export const MIN_ROOM_PLAYERS = 2;
 export const DISPLAY_NAME_MAX = 24;
 export const LEVEL_MIN = 1;
 export const LEVEL_MAX = 9999;
+export const SOUND_EVENT_SEQ_MAX = 1000000;
+export const SOUND_KEY_MAX = 32;
+export const SOUND_KEY_PATTERN = /^[a-z0-9_]{2,32}$/;
+
+const MP_PLAYER_ID_KEY = 'trap_trial_mp_player_id_v1';
+const PLAYER_ID_PATTERN = /^[a-zA-Z0-9_-]{12,64}$/;
 
 // Distinct crisp silhouette palette (classic minimalist readability on golden playfield)
 export const FRIEND_COLORS = [
@@ -45,6 +50,40 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function clamp(v: number, min: number, max: number): number {
   if (!Number.isFinite(v)) return min;
   return Math.max(min, Math.min(max, v));
+}
+
+function generateRandomHex(bytesLen: number): string {
+  const bytes = new Uint8Array(bytesLen);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytesLen; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Generates or loads a persistent local player ID (no Google sign-in required).
+ */
+export function getOrCreatePlayerId(): string {
+  try {
+    const existing = localStorage.getItem(MP_PLAYER_ID_KEY);
+    if (existing && PLAYER_ID_PATTERN.test(existing)) {
+      return existing;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+
+  const created = `p_${generateRandomHex(12)}`;
+  try {
+    localStorage.setItem(MP_PLAYER_ID_KEY, created);
+  } catch {
+    // Ignore storage write errors
+  }
+  return created;
 }
 
 export function generateRoomCode(): string {
@@ -128,6 +167,9 @@ function mapRoomDoc(data: Record<string, unknown>, fallbackCode: string): RoomDo
     winnerName: String(data.winnerName ?? ''),
     maxPlayers: Number(data.maxPlayers ?? MAX_ROOM_PLAYERS),
     playerCount: Number(data.playerCount ?? 0),
+    soundEventSeq: Number(data.soundEventSeq ?? 0),
+    soundKey: String(data.soundKey ?? ''),
+    soundSender: String(data.soundSender ?? ''),
   };
 }
 
@@ -151,22 +193,19 @@ function mapPlayerDoc(data: Record<string, unknown>, fallbackUid: string): RoomP
 }
 
 export async function createRoom(
-  user: User,
+  playerId: string,
   rawName: string,
   startLevel: number,
   mode: MultiplayerMode
 ): Promise<string> {
-  const displayName = sanitizeDisplayName(
-    rawName || user.displayName?.split(' ')[0] || 'Host',
-    'Host'
-  );
+  const displayName = sanitizeDisplayName(rawName, 'Host');
   const levelNumber = Math.floor(clamp(startLevel, LEVEL_MIN, LEVEL_MAX));
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const roomCode = generateRoomCode();
     const roomPath = `rooms/${roomCode}`;
     const roomRef = doc(db, 'rooms', roomCode);
-    const playerRef = doc(db, 'rooms', roomCode, 'players', user.uid);
+    const playerRef = doc(db, 'rooms', roomCode, 'players', playerId);
 
     try {
       const existing = await getDoc(roomRef);
@@ -177,7 +216,7 @@ export async function createRoom(
       const batch = writeBatch(db);
       batch.set(roomRef, {
         roomCode,
-        hostUid: user.uid,
+        hostUid: playerId,
         hostName: displayName,
         levelNumber,
         mode,
@@ -187,12 +226,15 @@ export async function createRoom(
         winnerName: '',
         maxPlayers: MAX_ROOM_PLAYERS,
         playerCount: 1,
+        soundEventSeq: 0,
+        soundKey: '',
+        soundSender: '',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
 
       batch.set(playerRef, {
-        uid: user.uid,
+        uid: playerId,
         displayName,
         color: FRIEND_COLORS[0],
         isHost: true,
@@ -221,7 +263,7 @@ export async function createRoom(
 }
 
 export async function joinRoom(
-  user: User,
+  playerId: string,
   rawName: string,
   rawCode: string
 ): Promise<{ ok: true; roomCode: string } | { ok: false; error: string }> {
@@ -230,13 +272,10 @@ export async function joinRoom(
     return { ok: false, error: 'Room code must be 6 letters or numbers.' };
   }
 
-  const displayName = sanitizeDisplayName(
-    rawName || user.displayName?.split(' ')[0] || 'Player',
-    'Player'
-  );
+  const displayName = sanitizeDisplayName(rawName, 'Player');
   const roomPath = `rooms/${roomCode}`;
   const roomRef = doc(db, 'rooms', roomCode);
-  const playerRef = doc(db, 'rooms', roomCode, 'players', user.uid);
+  const playerRef = doc(db, 'rooms', roomCode, 'players', playerId);
 
   try {
     const snap = await getDoc(roomRef);
@@ -251,7 +290,6 @@ export async function joinRoom(
 
     const existingPlayer = await getDoc(playerRef);
     if (existingPlayer.exists()) {
-      // Re-entering same room: just refresh displayName and updatedAt
       await updateDoc(playerRef, {
         displayName,
         updatedAt: serverTimestamp(),
@@ -270,10 +308,10 @@ export async function joinRoom(
       updatedAt: serverTimestamp(),
     });
     batch.set(playerRef, {
-      uid: user.uid,
+      uid: playerId,
       displayName,
       color,
-      isHost: room.hostUid === user.uid,
+      isHost: room.hostUid === playerId,
       ready: false,
       x: 68,
       y: 278,
@@ -295,12 +333,12 @@ export async function joinRoom(
   }
 }
 
-export async function leaveRoom(roomCode: string, uid: string): Promise<void> {
+export async function leaveRoom(roomCode: string, playerId: string): Promise<void> {
   const code = sanitizeRoomCode(roomCode);
   if (!ROOM_CODE_PATTERN.test(code)) return;
 
   const roomRef = doc(db, 'rooms', code);
-  const playerRef = doc(db, 'rooms', code, 'players', uid);
+  const playerRef = doc(db, 'rooms', code, 'players', playerId);
 
   try {
     const snap = await getDoc(roomRef);
@@ -310,7 +348,7 @@ export async function leaveRoom(roomCode: string, uid: string): Promise<void> {
     const playerSnap = await getDoc(playerRef);
     if (!playerSnap.exists()) return;
 
-    if (room.hostUid === uid && room.playerCount <= 1) {
+    if (room.hostUid === playerId && room.playerCount <= 1) {
       await deleteDoc(playerRef);
       await deleteDoc(roomRef);
       return;
@@ -324,15 +362,14 @@ export async function leaveRoom(roomCode: string, uid: string): Promise<void> {
     });
     await batch.commit();
   } catch (error) {
-    // Graceful exit when room was already deleted by host
     console.warn('leaveRoom notice:', error);
   }
 }
 
-export async function setPlayerReady(roomCode: string, uid: string, ready: boolean): Promise<void> {
-  const path = `rooms/${roomCode}/players/${uid}`;
+export async function setPlayerReady(roomCode: string, playerId: string, ready: boolean): Promise<void> {
+  const path = `rooms/${roomCode}/players/${playerId}`;
   try {
-    await updateDoc(doc(db, 'rooms', roomCode, 'players', uid), {
+    await updateDoc(doc(db, 'rooms', roomCode, 'players', playerId), {
       ready,
       updatedAt: serverTimestamp(),
     });
@@ -396,21 +433,30 @@ export async function returnRoomToLobby(roomCode: string): Promise<void> {
   }
 }
 
-export async function claimRoundWin(
+export async function sendRoomMemeSound(
   roomCode: string,
-  uid: string,
-  displayName: string
-): Promise<void> {
-  const path = `rooms/${roomCode}`;
+  soundKey: string,
+  rawSenderName: string,
+  currentSeq: number
+): Promise<number | null> {
+  const code = sanitizeRoomCode(roomCode);
+  if (!ROOM_CODE_PATTERN.test(code)) return null;
+  const cleanKey = soundKey.trim().toLowerCase().slice(0, SOUND_KEY_MAX);
+  if (!SOUND_KEY_PATTERN.test(cleanKey)) return null;
+  const sender = sanitizeDisplayName(rawSenderName, 'Player');
+  const nextSeq = Math.floor(clamp(currentSeq + 1, 1, SOUND_EVENT_SEQ_MAX));
+  const path = `rooms/${code}`;
   try {
-    await updateDoc(doc(db, 'rooms', roomCode), {
-      status: 'round_over',
-      winnerUid: uid,
-      winnerName: sanitizeDisplayName(displayName, 'Player'),
+    await updateDoc(doc(db, 'rooms', code), {
+      soundEventSeq: nextSeq,
+      soundKey: cleanKey,
+      soundSender: sender,
       updatedAt: serverTimestamp(),
     });
-  } catch {
-    // Another friend may have already claimed the win milliseconds earlier — safe to ignore
+    return nextSeq;
+  } catch (error) {
+    console.warn('Meme sound broadcast skipped:', path, error);
+    return null;
   }
 }
 
@@ -428,12 +474,12 @@ export interface PlayerSyncPayload {
 
 export async function publishPlayerState(
   roomCode: string,
-  uid: string,
+  playerId: string,
   payload: PlayerSyncPayload
 ): Promise<void> {
-  const path = `rooms/${roomCode}/players/${uid}`;
+  const path = `rooms/${roomCode}/players/${playerId}`;
   try {
-    await updateDoc(doc(db, 'rooms', roomCode, 'players', uid), {
+    await updateDoc(doc(db, 'rooms', roomCode, 'players', playerId), {
       x: Math.round(clamp(payload.x, -100, 1100) * 10) / 10,
       y: Math.round(clamp(payload.y, -120, 560) * 10) / 10,
       vx: Math.round(clamp(payload.vx, -800, 800) * 10) / 10,
@@ -446,7 +492,6 @@ export async function publishPlayerState(
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    // Log silently on transient network blips during rapid gameplay; never crash the game loop
     console.warn('Sync pulse skipped:', path, error);
   }
 }
@@ -490,7 +535,6 @@ export function subscribeToRoomPlayers(
       snapshot.forEach((docSnap) => {
         list.push(mapPlayerDoc(docSnap.data() as Record<string, unknown>, docSnap.id));
       });
-      // Stable order: host first, then alphabetical by display name
       list.sort((a, b) => {
         if (a.isHost !== b.isHost) return a.isHost ? -1 : 1;
         return a.displayName.localeCompare(b.displayName);

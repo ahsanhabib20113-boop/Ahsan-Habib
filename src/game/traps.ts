@@ -1016,39 +1016,16 @@ export function drawTraps(ctx: CanvasRenderingContext2D, traps: TrapEntity[]) {
         break;
       }
 
-      case 'low_gravity_zone': {
-        ctx.fillStyle = 'rgba(116, 90, 115, 0.14)';
-        ctx.fillRect(t.x, t.y, t.w, t.h);
-        ctx.strokeStyle = 'rgba(116, 90, 115, 0.55)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([6, 6]);
-        ctx.strokeRect(t.x, t.y, t.w, t.h);
-        ctx.setLineDash([]);
-        break;
-      }
-
+      case 'low_gravity_zone':
       case 'reverse_controls': {
-        ctx.fillStyle = 'rgba(155, 34, 14, 0.12)';
-        ctx.fillRect(t.x, t.y, t.w, t.h);
-        ctx.strokeStyle = '#8B1E0A';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([4, 4]);
-        ctx.strokeRect(t.x, t.y, t.w, t.h);
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#7A1E08';
-        ctx.font = 'bold 12px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('⇄', t.x + t.w * 0.5, t.y + 18);
+        // Completely invisible — no dotted box, outline, tint, or clue symbol!
         break;
       }
 
       case 'gravity_flip_pad': {
-        ctx.fillStyle = '#5E425D';
+        // Blends naturally without hint arrows
+        ctx.fillStyle = '#B84E06';
         ctx.fillRect(t.x, t.y, t.w, t.h);
-        ctx.fillStyle = '#F7C753';
-        ctx.font = 'bold 12px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('⇅', t.x + t.w * 0.5, t.y + t.h - 2);
         break;
       }
 
@@ -1087,17 +1064,15 @@ export function drawTraps(ctx: CanvasRenderingContext2D, traps: TrapEntity[]) {
 
       case 'safe_decoy_spike': {
         if (t.y < t.baseY + t.h) {
+          // Drawn identically to real spikes — zero hint marker dot!
           drawSpikeStrip(ctx, t.x, t.y, t.w, t.h, 'up', '#8C1D09');
-          // Subtle tiny dot marker near base so observant players can learn the rule
-          ctx.fillStyle = '#F7C753';
-          ctx.fillRect(t.x + t.w * 0.5 - 1.5, t.baseY - 3, 3, 2);
         }
         break;
       }
 
       case 'retreat_trap_spike': {
         if (t.y < t.baseY + 2) {
-          drawSpikeStrip(ctx, t.x, t.y, t.w, t.h, 'up', '#7A1606');
+          drawSpikeStrip(ctx, t.x, t.y, t.w, t.h, 'up', '#8C1D09');
         }
         break;
       }
@@ -1109,19 +1084,21 @@ export function drawTraps(ctx: CanvasRenderingContext2D, traps: TrapEntity[]) {
       }
 
       case 'phase_shift_platform': {
-        ctx.fillStyle = t.triggered ? '#B24B08' : '#D46608';
+        ctx.fillStyle = '#D46608';
         ctx.fillRect(t.x, t.y, t.w, t.h);
         break;
       }
 
       case 'fake_safe_floor': {
-        ctx.fillStyle = t.triggered ? '#7A2908' : '#CC5F06';
+        // Exact same color as normal solid ground until it drops!
+        ctx.fillStyle = '#D46608';
         ctx.fillRect(t.x, t.y, t.w, t.h);
         break;
       }
 
       case 'fake_platform_ghost': {
-        ctx.fillStyle = '#C96309';
+        // Exact same color as normal solid ground!
+        ctx.fillStyle = '#D46608';
         ctx.fillRect(t.x, t.y, t.w, t.h);
         break;
       }
@@ -1138,7 +1115,7 @@ export function drawTraps(ctx: CanvasRenderingContext2D, traps: TrapEntity[]) {
       }
 
       case 'shrinking_platform': {
-        ctx.fillStyle = '#B84B06';
+        ctx.fillStyle = '#D46608';
         ctx.fillRect(t.x, t.y, t.w, t.h);
         break;
       }

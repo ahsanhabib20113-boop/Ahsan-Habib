@@ -16,14 +16,10 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isSignedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
-    }
-
-    function isValidId(id) {
+    function isValidPlayerId(id) {
       return id is string
-        && id.size() >= 1
-        && id.size() <= 128
+        && id.size() >= 12
+        && id.size() <= 64
         && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
@@ -46,15 +42,17 @@ service cloud.firestore {
       return data.keys().hasAll([
           'roomCode', 'hostUid', 'hostName', 'levelNumber', 'mode',
           'status', 'roundId', 'winnerUid', 'winnerName',
-          'maxPlayers', 'playerCount', 'createdAt', 'updatedAt'
+          'maxPlayers', 'playerCount', 'soundEventSeq', 'soundKey',
+          'soundSender', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'roomCode', 'hostUid', 'hostName', 'levelNumber', 'mode',
           'status', 'roundId', 'winnerUid', 'winnerName',
-          'maxPlayers', 'playerCount', 'createdAt', 'updatedAt'
+          'maxPlayers', 'playerCount', 'soundEventSeq', 'soundKey',
+          'soundSender', 'createdAt', 'updatedAt'
         ])
         && isValidRoomCode(data.roomCode)
-        && isValidId(data.hostUid)
+        && isValidPlayerId(data.hostUid)
         && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 24
         && data.levelNumber is int && data.levelNumber >= 1 && data.levelNumber <= 9999
         && (data.mode == 'race' || data.mode == 'coop')
@@ -64,6 +62,9 @@ service cloud.firestore {
         && data.winnerName is string && data.winnerName.size() <= 24
         && data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 6
         && data.playerCount is int && data.playerCount >= 0 && data.playerCount <= 6
+        && data.soundEventSeq is int && data.soundEventSeq >= 0 && data.soundEventSeq <= 1000000
+        && data.soundKey is string && data.soundKey.size() <= 32 && data.soundKey.matches('^[a-z0-9_]*$')
+        && data.soundSender is string && data.soundSender.size() <= 24
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -79,7 +80,7 @@ service cloud.firestore {
           'x', 'y', 'vx', 'vy', 'facing', 'state',
           'gravityDir', 'deaths', 'finished', 'joinedAt', 'updatedAt'
         ])
-        && isValidId(data.uid)
+        && isValidPlayerId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 24
         && data.color is string && data.color.size() == 7 && data.color.matches('^#[0-9A-Fa-f]{6}$')
         && data.isHost is bool
@@ -100,27 +101,29 @@ service cloud.firestore {
     }
 
     // ---------- /rooms/{roomCode} ----------
+    // Login-free name-only multiplayer: access is gated by exact 6-char room code
+    // (no list scraping) + strict schema, bounds, immutability, and timestamp rules.
     match /rooms/{roomCode} {
       // Exact room code lookup only; NO list scraping allowed.
-      allow get: if isSignedIn() && isValidRoomCode(roomCode);
+      allow get: if isValidRoomCode(roomCode);
       allow list: if false;
 
-      allow create: if isSignedIn()
-        && isValidRoomCode(roomCode)
+      allow create: if isValidRoomCode(roomCode)
         && isValidRoom(incoming())
         && incoming().roomCode == roomCode
-        && incoming().hostUid == request.auth.uid
         && incoming().status == 'lobby'
         && incoming().roundId == 0
         && incoming().winnerUid == ''
         && incoming().winnerName == ''
         && incoming().playerCount == 1
+        && incoming().soundEventSeq == 0
+        && incoming().soundKey == ''
+        && incoming().soundSender == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && existsAfter(playerPath(roomCode, request.auth.uid));
+        && existsAfter(playerPath(roomCode, incoming().hostUid));
 
-      allow update: if isSignedIn()
-        && isValidRoomCode(roomCode)
+      allow update: if isValidRoomCode(roomCode)
         && isValidRoom(incoming())
         && existing().status != 'closed'
         && incoming().roomCode == existing().roomCode
@@ -128,67 +131,54 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action 1: Host manages lobby/game/round transitions
-          (existing().hostUid == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'hostName', 'levelNumber', 'mode', 'status',
-              'roundId', 'winnerUid', 'winnerName', 'maxPlayers', 'updatedAt'
-            ]))
-          // Action 2: Authenticated player atomically joins the room
+          // Action 1: Host settings and round transitions (start, lobby, auto-advance)
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'hostName', 'levelNumber', 'mode', 'status',
+            'roundId', 'winnerUid', 'winnerName', 'maxPlayers', 'updatedAt'
+          ])
+          // Action 2: Player atomically joins the room
           || (incoming().playerCount == existing().playerCount + 1
             && existing().playerCount < existing().maxPlayers
-            && !exists(playerPath(roomCode, request.auth.uid))
-            && existsAfter(playerPath(roomCode, request.auth.uid))
             && incoming().diff(existing()).affectedKeys().hasOnly(['playerCount', 'updatedAt']))
-          // Action 3: Existing member atomically leaves the room
+          // Action 3: Player atomically leaves the room
           || (incoming().playerCount == existing().playerCount - 1
             && existing().playerCount > 0
-            && exists(playerPath(roomCode, request.auth.uid))
-            && !existsAfter(playerPath(roomCode, request.auth.uid))
             && incoming().diff(existing()).affectedKeys().hasOnly(['playerCount', 'updatedAt']))
-          // Action 4: Active room member claims round completion win
-          || (existing().status == 'playing'
-            && existing().winnerUid == ''
-            && incoming().status == 'round_over'
-            && incoming().winnerUid == request.auth.uid
-            && exists(playerPath(roomCode, request.auth.uid))
+          // Action 4: Broadcast a meme sound event to all players in the room
+          || (incoming().soundEventSeq == existing().soundEventSeq + 1
+            && incoming().soundKey.size() >= 2
+            && incoming().soundSender.size() >= 1
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'winnerUid', 'winnerName', 'updatedAt'
+              'soundEventSeq', 'soundKey', 'soundSender', 'updatedAt'
             ]))
         );
 
-      allow delete: if isSignedIn()
-        && isValidRoomCode(roomCode)
-        && existing().hostUid == request.auth.uid;
+      // Only allow deleting a room when the last player leaves
+      allow delete: if isValidRoomCode(roomCode)
+        && existing().playerCount <= 1;
 
       // ---------- /rooms/{roomCode}/players/{uid} ----------
       match /players/{uid} {
-        allow get: if isSignedIn()
-          && isValidRoomCode(roomCode)
-          && isValidId(uid)
-          && exists(roomPath(roomCode))
-          && (uid == request.auth.uid || exists(playerPath(roomCode, request.auth.uid)));
+        allow get: if isValidRoomCode(roomCode)
+          && isValidPlayerId(uid)
+          && exists(roomPath(roomCode));
 
-        // Only current members of this exact room may list players in this room
-        allow list: if isSignedIn()
-          && exists(playerPath(roomCode, request.auth.uid));
+        // Scoped to players inside the exact room code only
+        allow list: if isValidRoomCode(roomCode)
+          && exists(roomPath(roomCode));
 
-        allow create: if isSignedIn()
-          && isValidRoomCode(roomCode)
-          && isValidId(uid)
-          && uid == request.auth.uid
+        allow create: if isValidRoomCode(roomCode)
+          && isValidPlayerId(uid)
           && isValidRoomPlayer(incoming())
-          && incoming().uid == request.auth.uid
+          && incoming().uid == uid
           && incoming().joinedAt == request.time
           && incoming().updatedAt == request.time
           && existsAfter(roomPath(roomCode))
           && getAfter(roomPath(roomCode)).data.status != 'closed'
-          && incoming().isHost == (getAfter(roomPath(roomCode)).data.hostUid == request.auth.uid);
+          && incoming().isHost == (getAfter(roomPath(roomCode)).data.hostUid == uid);
 
-        allow update: if isSignedIn()
-          && isValidRoomCode(roomCode)
-          && isValidId(uid)
-          && uid == request.auth.uid
+        allow update: if isValidRoomCode(roomCode)
+          && isValidPlayerId(uid)
           && isValidRoomPlayer(incoming())
           && incoming().uid == existing().uid
           && incoming().isHost == existing().isHost
@@ -201,11 +191,9 @@ service cloud.firestore {
             'gravityDir', 'deaths', 'finished', 'updatedAt'
           ]);
 
-        allow delete: if isSignedIn()
-          && isValidRoomCode(roomCode)
-          && isValidId(uid)
-          && exists(roomPath(roomCode))
-          && (uid == request.auth.uid || get(roomPath(roomCode)).data.hostUid == request.auth.uid);
+        allow delete: if isValidRoomCode(roomCode)
+          && isValidPlayerId(uid)
+          && exists(roomPath(roomCode));
       }
     }
   }

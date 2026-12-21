@@ -1,5 +1,3 @@
-import { auth } from './config';
-
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',
@@ -26,6 +24,16 @@ export interface FirestoreErrorInfo {
   };
 }
 
+const MP_PLAYER_ID_KEY = 'trap_trial_mp_player_id_v1';
+
+function readLocalPlayerId(): string | null {
+  try {
+    return localStorage.getItem(MP_PLAYER_ID_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
@@ -34,16 +42,12 @@ export function handleFirestoreError(
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
+      userId: readLocalPlayerId(),
+      email: null,
+      emailVerified: null,
+      isAnonymous: true,
+      tenantId: null,
+      providerInfo: [],
     },
     operationType,
     path,

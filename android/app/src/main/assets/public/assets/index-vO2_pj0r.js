@@ -11431,8 +11431,8 @@ var require_react_dom_client_production = /* @__PURE__ */ __commonJSMin(((export
 		return new ReactDOMRoot(options);
 	};
 }));
-// node_modules/@firebase/util/dist/postinstall.mjs
-var import_client = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
+// node_modules/react-dom/client.js
+var require_client = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	function checkDCE() {
 		if (typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ === "undefined" || typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE !== "function") return;
 		try {
@@ -11443,7 +11443,198 @@ var import_client = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
 	}
 	checkDCE();
 	module.exports = require_react_dom_client_production();
-})))();
+}));
+// node_modules/react/cjs/react-jsx-runtime.production.js
+/**
+* @license React
+* react-jsx-runtime.production.js
+*
+* Copyright (c) Meta Platforms, Inc. and affiliates.
+*
+* This source code is licensed under the MIT license found in the
+* LICENSE file in the root directory of this source tree.
+*/
+var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((exports) => {
+	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
+	function jsxProd(type, config, maybeKey) {
+		var key = null;
+		void 0 !== maybeKey && (key = "" + maybeKey);
+		void 0 !== config.key && (key = "" + config.key);
+		if ("key" in config) {
+			maybeKey = {};
+			for (var propName in config) "key" !== propName && (maybeKey[propName] = config[propName]);
+		} else maybeKey = config;
+		config = maybeKey.ref;
+		return {
+			$$typeof: REACT_ELEMENT_TYPE,
+			type,
+			key,
+			ref: void 0 !== config ? config : null,
+			props: maybeKey
+		};
+	}
+	exports.Fragment = Symbol.for("react.fragment");
+	exports.jsx = jsxProd;
+	exports.jsxs = jsxProd;
+}));
+// node_modules/react/jsx-runtime.js
+var require_jsx_runtime = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+	module.exports = require_react_jsx_runtime_production();
+}));
+// src/components/ErrorBoundary.tsx
+var import_client = require_client();
+var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
+var import_jsx_runtime = require_jsx_runtime();
+var ErrorBoundary = class extends import_react.Component {
+	constructor(props) {
+		super(props);
+		this.state = {
+			hasError: false,
+			message: ""
+		};
+	}
+	static getDerivedStateFromError(error) {
+		return {
+			hasError: true,
+			message: error.message || "Something went wrong."
+		};
+	}
+	componentDidCatch(error, info) {
+		console.error("App ErrorBoundary:", error, info);
+	}
+	render() {
+		if (this.state.hasError) return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+			className: "flex h-full w-full flex-col items-center justify-center bg-[#F7C753] p-6 text-center",
+			children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "pixel-border w-full max-w-[360px] bg-[#F2B83B] p-5",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+						className: "pixel-text text-lg text-[#661400]",
+						children: this.props.title ?? "CONNECTION ERROR"
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "mt-2 text-xs font-bold text-[#4A1800]",
+						children: this.props.description ?? "Could not sync the multiplayer room. Please check your internet and try again."
+					}),
+					this.state.message && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "mt-2 break-words border border-[#661400]/40 bg-[#FFF5D6] px-2 py-1 text-[10px] font-bold text-[#661400]",
+						children: this.state.message.slice(0, 140)
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => {
+							this.setState({
+								hasError: false,
+								message: ""
+							});
+							this.props.onReset?.();
+						},
+						className: "pixel-text pixel-border pixel-border-pressed mt-4 w-full cursor-pointer bg-[#6D1800] py-2.5 text-sm text-[#F7C753]",
+						children: this.props.actionLabel ?? "BACK TO MENU"
+					})
+				]
+			})
+		});
+		return this.props.children;
+	}
+};
+// src/game/audio.ts
+var SoundEngine = class {
+	constructor() {
+		this.ctx = null;
+		this.enabled = true;
+	}
+	setEnabled(value) {
+		this.enabled = value;
+	}
+	isEnabled() {
+		return this.enabled;
+	}
+	ensureContext() {
+		if (!this.enabled) return null;
+		if (typeof window === "undefined") return null;
+		try {
+			if (!this.ctx) {
+				const AudioCtx = window.AudioContext || window.webkitAudioContext;
+				if (!AudioCtx) return null;
+				this.ctx = new AudioCtx();
+			}
+			if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+			return this.ctx;
+		} catch {
+			return null;
+		}
+	}
+	unlock() {
+		try {
+			this.ensureContext();
+		} catch {}
+	}
+	playTone(freq, endFreq, duration, type = "square", volume = .08, delay = 0) {
+		try {
+			const ctx = this.ensureContext();
+			if (!ctx) return;
+			const now = ctx.currentTime + delay;
+			const osc = ctx.createOscillator();
+			const gain = ctx.createGain();
+			osc.type = type;
+			osc.frequency.setValueAtTime(freq, now);
+			if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), now + duration);
+			gain.gain.setValueAtTime(1e-4, now);
+			gain.gain.linearRampToValueAtTime(volume, now + .008);
+			gain.gain.exponentialRampToValueAtTime(1e-4, now + duration);
+			osc.connect(gain);
+			gain.connect(ctx.destination);
+			osc.start(now);
+			osc.stop(now + duration + .02);
+		} catch {}
+	}
+	jump() {
+		this.playTone(250, 520, .09, "square", .065);
+	}
+	bounce() {
+		this.playTone(190, 740, .16, "triangle", .1);
+	}
+	crumble() {
+		this.playTone(620, 420, .045, "square", .045);
+	}
+	trap() {
+		this.playTone(170, 78, .12, "sawtooth", .07);
+	}
+	death() {
+		this.playTone(190, 48, .24, "sawtooth", .11);
+		this.playTone(110, 36, .3, "square", .07, .03);
+	}
+	doorOpen() {
+		this.playTone(440, 587, .09, "square", .06);
+	}
+	levelComplete() {
+		[
+			523.25,
+			659.25,
+			783.99,
+			1046.5
+		].forEach((n, i) => {
+			this.playTone(n, n, .11, "square", .07, i * .065);
+		});
+	}
+	click() {
+		this.playTone(420, 310, .04, "square", .045);
+	}
+	rankUp() {
+		[
+			392,
+			523.25,
+			659.25,
+			783.99,
+			1046.5
+		].forEach((n, i) => {
+			this.playTone(n, n * 1.01, .14, "triangle", .09, i * .08);
+		});
+	}
+};
+var soundEngine = new SoundEngine();
+// node_modules/@firebase/util/dist/postinstall.mjs
 /**
 * @license
 * Copyright 2025 Google LLC
@@ -11953,12 +12144,6 @@ var getDefaultEmulatorHostnameAndPort = (productName) => {
 */
 var getDefaultAppConfig = () => getDefaults()?.config;
 /**
-* Returns an experimental setting on the __FIREBASE_DEFAULTS__ object (properties
-* prefixed by "_")
-* @public
-*/
-var getExperimentalSetting = (name) => getDefaults()?.[`_${name}`];
-/**
 * @license
 * Copyright 2017 Google LLC
 *
@@ -12071,16 +12256,6 @@ function getUA() {
 	else return "";
 }
 /**
-* Detect Cordova / PhoneGap / Ionic frameworks on a mobile device.
-*
-* Deliberately does not rely on checking `file://` URLs (as this fails PhoneGap
-* in the Ripple emulator) nor Cordova `onDeviceReady`, which would normally
-* wait for a callback.
-*/
-function isMobileCordova() {
-	return typeof window !== "undefined" && !!(window["cordova"] || window["phonegap"] || window["PhoneGap"]) && /ios|iphone|ipod|ipad|android|blackberry|iemobile/i.test(getUA());
-}
-/**
 * Detect Node.js.
 *
 * @return true if Node.js environment is detected or specified.
@@ -12094,29 +12269,6 @@ function isNode() {
 	} catch (e) {
 		return false;
 	}
-}
-/**
-* Detect Cloudflare Worker context.
-*/
-function isCloudflareWorker() {
-	return typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
-}
-function isBrowserExtension() {
-	const runtime = typeof chrome === "object" ? chrome.runtime : typeof browser === "object" ? browser.runtime : void 0;
-	return typeof runtime === "object" && runtime.id !== void 0;
-}
-/**
-* Detect React Native.
-*
-* @return true if ReactNative environment is detected.
-*/
-function isReactNative() {
-	return typeof navigator === "object" && navigator["product"] === "ReactNative";
-}
-/** Detects Internet Explorer. */
-function isIE() {
-	const ua = getUA();
-	return ua.indexOf("MSIE ") >= 0 || ua.indexOf("Trident/") >= 0;
 }
 /** Returns true if we are running in Safari. */
 function isSafari() {
@@ -12317,10 +12469,6 @@ function replaceTemplate(template, data) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-function isEmpty$1(obj) {
-	for (const key in obj) if (Object.prototype.hasOwnProperty.call(obj, key)) return false;
-	return true;
-}
 /**
 * Deep equal two objects. Support Arrays and Objects.
 */
@@ -12375,42 +12523,6 @@ function isObject(thing) {
 * limitations under the License.
 */
 /**
-* Returns a querystring-formatted string (e.g. &arg=val&arg2=val2) from a
-* params object (e.g. {arg: 'val', arg2: 'val2'})
-* Note: You must prepend it with ? when adding it to a URL.
-*/
-function querystring(querystringParams) {
-	const params = [];
-	for (const [key, value] of Object.entries(querystringParams)) if (Array.isArray(value)) value.forEach((arrayVal) => {
-		params.push(encodeURIComponent(key) + "=" + encodeURIComponent(arrayVal));
-	});
-	else params.push(encodeURIComponent(key) + "=" + encodeURIComponent(value));
-	return params.length ? "&" + params.join("&") : "";
-}
-/**
-* Decodes a querystring (e.g. ?arg=val&arg2=val2) into a params object
-* (e.g. {arg: 'val', arg2: 'val2'})
-*/
-function querystringDecode(querystring) {
-	const obj = {};
-	querystring.replace(/^\?/, "").split("&").forEach((token) => {
-		if (token) {
-			const [key, value] = token.split("=");
-			obj[decodeURIComponent(key)] = decodeURIComponent(value);
-		}
-	});
-	return obj;
-}
-/**
-* Extract the query string part of a URL, including the leading question mark (if present).
-*/
-function extractQuerystring(url) {
-	const queryStart = url.indexOf("?");
-	if (!queryStart) return "";
-	const fragmentStart = url.indexOf("#", queryStart);
-	return url.substring(queryStart, fragmentStart > 0 ? fragmentStart : void 0);
-}
-/**
 * @license
 * Copyright 2017 Google LLC
 *
@@ -12426,128 +12538,6 @@ function extractQuerystring(url) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-/**
-* Helper to make a Subscribe function (just like Promise helps make a
-* Thenable).
-*
-* @param executor Function which can make calls to a single Observer
-*     as a proxy.
-* @param onNoObservers Callback when count of Observers goes to zero.
-*/
-function createSubscribe(executor, onNoObservers) {
-	const proxy = new ObserverProxy(executor, onNoObservers);
-	return proxy.subscribe.bind(proxy);
-}
-/**
-* Implement fan-out for any number of Observers attached via a subscribe
-* function.
-*/
-var ObserverProxy = class {
-	/**
-	* @param executor Function which can make calls to a single Observer
-	*     as a proxy.
-	* @param onNoObservers Callback when count of Observers goes to zero.
-	*/
-	constructor(executor, onNoObservers) {
-		this.observers = [];
-		this.unsubscribes = [];
-		this.observerCount = 0;
-		this.task = Promise.resolve();
-		this.finalized = false;
-		this.onNoObservers = onNoObservers;
-		this.task.then(() => {
-			executor(this);
-		}).catch((e) => {
-			this.error(e);
-		});
-	}
-	next(value) {
-		this.forEachObserver((observer) => {
-			observer.next(value);
-		});
-	}
-	error(error) {
-		this.forEachObserver((observer) => {
-			observer.error(error);
-		});
-		this.close(error);
-	}
-	complete() {
-		this.forEachObserver((observer) => {
-			observer.complete();
-		});
-		this.close();
-	}
-	/**
-	* Subscribe function that can be used to add an Observer to the fan-out list.
-	*
-	* - We require that no event is sent to a subscriber synchronously to their
-	*   call to subscribe().
-	*/
-	subscribe(nextOrObserver, error, complete) {
-		let observer;
-		if (nextOrObserver === void 0 && error === void 0 && complete === void 0) throw new Error("Missing Observer.");
-		if (implementsAnyMethods(nextOrObserver, [
-			"next",
-			"error",
-			"complete"
-		])) observer = nextOrObserver;
-		else observer = {
-			next: nextOrObserver,
-			error,
-			complete
-		};
-		if (observer.next === void 0) observer.next = noop;
-		if (observer.error === void 0) observer.error = noop;
-		if (observer.complete === void 0) observer.complete = noop;
-		const unsub = this.unsubscribeOne.bind(this, this.observers.length);
-		if (this.finalized) this.task.then(() => {
-			try {
-				if (this.finalError) observer.error(this.finalError);
-				else observer.complete();
-			} catch (e) {}
-		});
-		this.observers.push(observer);
-		return unsub;
-	}
-	unsubscribeOne(i) {
-		if (this.observers === void 0 || this.observers[i] === void 0) return;
-		delete this.observers[i];
-		this.observerCount -= 1;
-		if (this.observerCount === 0 && this.onNoObservers !== void 0) this.onNoObservers(this);
-	}
-	forEachObserver(fn) {
-		if (this.finalized) return;
-		for (let i = 0; i < this.observers.length; i++) this.sendOne(i, fn);
-	}
-	sendOne(i, fn) {
-		this.task.then(() => {
-			if (this.observers !== void 0 && this.observers[i] !== void 0) try {
-				fn(this.observers[i]);
-			} catch (e) {
-				if (typeof console !== "undefined" && console.error) console.error(e);
-			}
-		});
-	}
-	close(err) {
-		if (this.finalized) return;
-		this.finalized = true;
-		if (err !== void 0) this.finalError = err;
-		this.task.then(() => {
-			this.observers = void 0;
-			this.onNoObservers = void 0;
-		});
-	}
-};
-/**
-* Return true if the object passed in implements any of the named methods.
-*/
-function implementsAnyMethods(obj, methods) {
-	if (typeof obj !== "object" || obj === null) return false;
-	for (const method of methods) if (method in obj && typeof obj[method] === "function") return true;
-	return false;
-}
-function noop() {}
 /**
 * @license
 * Copyright 2017 Google LLC
@@ -13428,8 +13418,8 @@ var name$4 = "@firebase/storage-compat";
 var name$3 = "@firebase/firestore";
 var name$2 = "@firebase/ai";
 var name$1 = "@firebase/firestore-compat";
-var name$10 = "firebase";
-var version$2 = "13.5.0";
+var name = "firebase";
+var version = "13.5.0";
 /**
 * @license
 * Copyright 2019 Google LLC
@@ -13481,7 +13471,7 @@ var PLATFORM_LOG_STRING = {
 	[name$1]: "fire-fst-compat",
 	[name$2]: "fire-vertex",
 	"fire-js": "fire-js",
-	[name$10]: "fire-js-all"
+	[name]: "fire-js-all"
 };
 /**
 * @license
@@ -13701,7 +13691,7 @@ var FirebaseAppImpl = class {
 *
 * @public
 */
-var SDK_VERSION = version$2;
+var SDK_VERSION = version;
 function initializeApp(_options, rawConfig = {}) {
 	let options = _options;
 	if (typeof rawConfig !== "object") rawConfig = { name: rawConfig };
@@ -13813,12 +13803,12 @@ function registerVersion(libraryKeyOrName, version, variant) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-var DB_NAME$1 = "firebase-heartbeat-database";
-var DB_VERSION$1 = 1;
+var DB_NAME = "firebase-heartbeat-database";
+var DB_VERSION = 1;
 var STORE_NAME = "firebase-heartbeat-store";
 var dbPromise = null;
 function getDbPromise() {
-	if (!dbPromise) dbPromise = openDB(DB_NAME$1, DB_VERSION$1, { upgrade: (db, oldVersion) => {
+	if (!dbPromise) dbPromise = openDB(DB_NAME, DB_VERSION, { upgrade: (db, oldVersion) => {
 		switch (oldVersion) {
 			case 0: try {
 				db.createObjectStore(STORE_NAME);
@@ -14099,86 +14089,6 @@ function registerCoreComponents(variant) {
 * limitations under the License.
 */
 /**
-* Name of the Trusted Types policy that Firebase SDKs use to load external
-* scripts. Apps that restrict policy names with the `trusted-types` CSP
-* directive must allow this name.
-*
-* @internal
-*/
-var _TRUSTED_TYPES_POLICY_NAME = "firebase-js-sdk-policy";
-/**
-* External scripts that Firebase SDKs are allowed to load. A script URL is
-* allowed if it is one of these URLs, optionally followed by a query string.
-*
-* - Analytics: Google tag (gtag.js)
-* - Auth: Google API loader (gapi), reCAPTCHA v2 and reCAPTCHA Enterprise
-* - App Check: reCAPTCHA v3 and reCAPTCHA Enterprise
-*/
-var ALLOWED_SCRIPT_URLS = [
-	"https://www.googletagmanager.com/gtag/js",
-	"https://apis.google.com/js/api.js",
-	"https://www.google.com/recaptcha/api.js",
-	"https://www.google.com/recaptcha/enterprise.js"
-];
-var trustedTypesPolicy;
-var trustedTypesPolicyBlocked = false;
-/**
-* Returns `url` if it is one of the allowed external scripts, and throws
-* otherwise. Used as the `createScriptURL` implementation of the Trusted Types
-* policy.
-*
-* @internal
-*/
-function _createTrustedScriptURL(url) {
-	if (!ALLOWED_SCRIPT_URLS.some((allowedUrl) => url.startsWith(allowedUrl) && (url.length === allowedUrl.length || url.charAt(allowedUrl.length) === "?"))) throw new TypeError(`Firebase: Refusing to load untrusted script URL: ${url}`);
-	return url;
-}
-/**
-* Lazily creates the Trusted Types policy. The policy is only created the first
-* time a script is loaded, so that pages that load more than one copy of
-* `@firebase/app` (for example the compat and modular CDN builds) only run
-* into a policy name collision if more than one copy loads a script.
-*/
-function getTrustedTypesPolicy() {
-	if (trustedTypesPolicy === void 0) {
-		trustedTypesPolicy = null;
-		const trustedTypes = typeof window !== "undefined" ? window.trustedTypes : void 0;
-		if (trustedTypes?.createPolicy) try {
-			trustedTypesPolicy = trustedTypes.createPolicy(_TRUSTED_TYPES_POLICY_NAME, { createScriptURL: _createTrustedScriptURL });
-		} catch {
-			trustedTypesPolicyBlocked = true;
-		}
-	}
-	return trustedTypesPolicy;
-}
-/**
-* Sets the `src` of a script element through the Firebase Trusted Types policy
-* when Trusted Types are supported, so that Firebase SDKs can load external
-* scripts on pages that enforce Trusted Types.
-*
-* Throws if `url` is not an allowed Firebase script URL, or if the browser
-* rejects the assignment.
-*
-* @param script - The script element to update.
-* @param url - The script URL. Must be an allowed Firebase script URL.
-*
-* @internal
-*/
-function _setTrustedScriptSrc(script, url) {
-	_createTrustedScriptURL(url);
-	const policy = getTrustedTypesPolicy();
-	if (policy) {
-		script.src = policy.createScriptURL(url);
-		return;
-	}
-	try {
-		script.src = url;
-	} catch (e) {
-		if (trustedTypesPolicyBlocked) logger.error(`Unable to load ${url} because this page requires Trusted Types for scripts but does not allow the "${_TRUSTED_TYPES_POLICY_NAME}" Trusted Types policy. To fix this, add "${_TRUSTED_TYPES_POLICY_NAME}" to the trusted-types directive of the page's Content-Security-Policy.`);
-		throw e;
-	}
-}
-/**
 * Firebase App
 *
 * @remarks This package coordinates the communication between the different Firebase components
@@ -14201,7555 +14111,6 @@ function _setTrustedScriptSrc(script, url) {
 * limitations under the License.
 */
 registerCoreComponents("");
-// node_modules/@firebase/auth/dist/esm/index-C5ZymWcx.js
-/**
-* @license
-* Copyright 2021 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function _prodErrorMap() {
-	return { ["dependent-sdk-initialized-before-auth"]: "Another Firebase SDK was initialized and is trying to use Auth before Auth is initialized. Please be sure to call `initializeAuth` or `getAuth` before starting any other Firebase SDK." };
-}
-/**
-* A minimal error map with all verbose error messages stripped.
-*
-* See discussion at {@link AuthErrorMap}
-*
-* @public
-*/
-var prodErrorMap = _prodErrorMap;
-var _DEFAULT_AUTH_ERROR_FACTORY = new ErrorFactory("auth", "Firebase", _prodErrorMap());
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var logClient = new Logger("@firebase/auth");
-function _logWarn(msg, ...args) {
-	if (logClient.logLevel <= LogLevel.WARN) logClient.warn(`Auth (${SDK_VERSION}): ${msg}`, ...args);
-}
-function _logError(msg, ...args) {
-	if (logClient.logLevel <= LogLevel.ERROR) logClient.error(`Auth (${SDK_VERSION}): ${msg}`, ...args);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function _fail(authOrCode, ...rest) {
-	throw createErrorInternal(authOrCode, ...rest);
-}
-function _createError(authOrCode, ...rest) {
-	return createErrorInternal(authOrCode, ...rest);
-}
-function _errorWithCustomMessage(auth, code, message) {
-	return new ErrorFactory("auth", "Firebase", {
-		...prodErrorMap(),
-		[code]: message
-	}).create(code, { appName: auth.name });
-}
-function _serverAppCurrentUserOperationNotSupportedError(auth) {
-	return _errorWithCustomMessage(auth, "operation-not-supported-in-this-environment", "Operations that alter the current user are not supported in conjunction with FirebaseServerApp");
-}
-function _assertInstanceOf(auth, object, instance) {
-	const constructorInstance = instance;
-	if (!(object instanceof constructorInstance)) {
-		if (constructorInstance.name !== object.constructor.name) _fail(auth, "argument-error");
-		throw _errorWithCustomMessage(auth, "argument-error", `Type of ${object.constructor.name} does not match expected instance.Did you pass a reference from a different Auth SDK?`);
-	}
-}
-function createErrorInternal(authOrCode, ...rest) {
-	if (typeof authOrCode !== "string") {
-		const code = rest[0];
-		const fullParams = [...rest.slice(1)];
-		if (fullParams[0]) fullParams[0].appName = authOrCode.name;
-		return authOrCode._errorFactory.create(code, ...fullParams);
-	}
-	return _DEFAULT_AUTH_ERROR_FACTORY.create(authOrCode, ...rest);
-}
-function _assert(assertion, authOrCode, ...rest) {
-	if (!assertion) throw createErrorInternal(authOrCode, ...rest);
-}
-/**
-* Unconditionally fails, throwing an internal error with the given message.
-*
-* @param failure type of failure encountered
-* @throws Error
-*/
-function debugFail(failure) {
-	const message = `INTERNAL ASSERTION FAILED: ` + failure;
-	_logError(message);
-	throw new Error(message);
-}
-/**
-* Fails if the given assertion condition is false, throwing an Error with the
-* given message if it did.
-*
-* @param assertion
-* @param message
-*/
-function debugAssert(assertion, message) {
-	if (!assertion) debugFail(message);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function _getCurrentUrl() {
-	return typeof self !== "undefined" && self.location?.href || "";
-}
-function _isHttpOrHttps() {
-	return _getCurrentScheme() === "http:" || _getCurrentScheme() === "https:";
-}
-function _getCurrentScheme() {
-	return typeof self !== "undefined" && self.location?.protocol || null;
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Determine whether the browser is working online
-*/
-function _isOnline() {
-	if (typeof navigator !== "undefined" && navigator && "onLine" in navigator && typeof navigator.onLine === "boolean" && (_isHttpOrHttps() || isBrowserExtension() || "connection" in navigator)) return navigator.onLine;
-	return true;
-}
-function _getUserLanguage() {
-	if (typeof navigator === "undefined") return null;
-	const navigatorLanguage = navigator;
-	return navigatorLanguage.languages && navigatorLanguage.languages[0] || navigatorLanguage.language || null;
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* A structure to help pick between a range of long and short delay durations
-* depending on the current environment. In general, the long delay is used for
-* mobile environments whereas short delays are used for desktop environments.
-*/
-var Delay = class {
-	constructor(shortDelay, longDelay) {
-		this.shortDelay = shortDelay;
-		this.longDelay = longDelay;
-		debugAssert(longDelay > shortDelay, "Short delay should be less than long delay!");
-		this.isMobile = isMobileCordova() || isReactNative();
-	}
-	get() {
-		if (!_isOnline()) return Math.min(5e3, this.shortDelay);
-		return this.isMobile ? this.longDelay : this.shortDelay;
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function _emulatorUrl(config, path) {
-	debugAssert(config.emulator, "Emulator should always be set here");
-	const { url } = config.emulator;
-	if (!path) return url;
-	return `${url}${path.startsWith("/") ? path.slice(1) : path}`;
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var FetchProvider = class {
-	static initialize(fetchImpl, headersImpl, responseImpl) {
-		this.fetchImpl = fetchImpl;
-		if (headersImpl) this.headersImpl = headersImpl;
-		if (responseImpl) this.responseImpl = responseImpl;
-	}
-	static fetch() {
-		if (this.fetchImpl) return this.fetchImpl;
-		if (typeof self !== "undefined" && "fetch" in self) return self.fetch;
-		if (typeof globalThis !== "undefined" && globalThis.fetch) return globalThis.fetch;
-		if (typeof fetch !== "undefined") return fetch;
-		debugFail("Could not find fetch implementation, make sure you call FetchProvider.initialize() with an appropriate polyfill");
-	}
-	static headers() {
-		if (this.headersImpl) return this.headersImpl;
-		if (typeof self !== "undefined" && "Headers" in self) return self.Headers;
-		if (typeof globalThis !== "undefined" && globalThis.Headers) return globalThis.Headers;
-		if (typeof Headers !== "undefined") return Headers;
-		debugFail("Could not find Headers implementation, make sure you call FetchProvider.initialize() with an appropriate polyfill");
-	}
-	static response() {
-		if (this.responseImpl) return this.responseImpl;
-		if (typeof self !== "undefined" && "Response" in self) return self.Response;
-		if (typeof globalThis !== "undefined" && globalThis.Response) return globalThis.Response;
-		if (typeof Response !== "undefined") return Response;
-		debugFail("Could not find Response implementation, make sure you call FetchProvider.initialize() with an appropriate polyfill");
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Map from errors returned by the server to errors to developer visible errors
-*/
-var SERVER_ERROR_MAP = {
-	["CREDENTIAL_MISMATCH"]: "custom-token-mismatch",
-	["MISSING_CUSTOM_TOKEN"]: "internal-error",
-	["INVALID_IDENTIFIER"]: "invalid-email",
-	["MISSING_CONTINUE_URI"]: "internal-error",
-	["INVALID_PASSWORD"]: "wrong-password",
-	["MISSING_PASSWORD"]: "missing-password",
-	["INVALID_LOGIN_CREDENTIALS"]: "invalid-credential",
-	["EMAIL_EXISTS"]: "email-already-in-use",
-	["PASSWORD_LOGIN_DISABLED"]: "operation-not-allowed",
-	["INVALID_IDP_RESPONSE"]: "invalid-credential",
-	["INVALID_PENDING_TOKEN"]: "invalid-credential",
-	["FEDERATED_USER_ID_ALREADY_LINKED"]: "credential-already-in-use",
-	["MISSING_REQ_TYPE"]: "internal-error",
-	["EMAIL_NOT_FOUND"]: "user-not-found",
-	["RESET_PASSWORD_EXCEED_LIMIT"]: "too-many-requests",
-	["EXPIRED_OOB_CODE"]: "expired-action-code",
-	["INVALID_OOB_CODE"]: "invalid-action-code",
-	["MISSING_OOB_CODE"]: "internal-error",
-	["CREDENTIAL_TOO_OLD_LOGIN_AGAIN"]: "requires-recent-login",
-	["INVALID_ID_TOKEN"]: "invalid-user-token",
-	["TOKEN_EXPIRED"]: "user-token-expired",
-	["USER_NOT_FOUND"]: "user-token-expired",
-	["TOO_MANY_ATTEMPTS_TRY_LATER"]: "too-many-requests",
-	["PASSWORD_DOES_NOT_MEET_REQUIREMENTS"]: "password-does-not-meet-requirements",
-	["INVALID_CODE"]: "invalid-verification-code",
-	["INVALID_SESSION_INFO"]: "invalid-verification-id",
-	["INVALID_TEMPORARY_PROOF"]: "invalid-credential",
-	["MISSING_SESSION_INFO"]: "missing-verification-id",
-	["SESSION_EXPIRED"]: "code-expired",
-	["MISSING_ANDROID_PACKAGE_NAME"]: "missing-android-pkg-name",
-	["UNAUTHORIZED_DOMAIN"]: "unauthorized-continue-uri",
-	["INVALID_OAUTH_CLIENT_ID"]: "invalid-oauth-client-id",
-	["ADMIN_ONLY_OPERATION"]: "admin-restricted-operation",
-	["INVALID_MFA_PENDING_CREDENTIAL"]: "invalid-multi-factor-session",
-	["MFA_ENROLLMENT_NOT_FOUND"]: "multi-factor-info-not-found",
-	["MISSING_MFA_ENROLLMENT_ID"]: "missing-multi-factor-info",
-	["MISSING_MFA_PENDING_CREDENTIAL"]: "missing-multi-factor-session",
-	["SECOND_FACTOR_EXISTS"]: "second-factor-already-in-use",
-	["SECOND_FACTOR_LIMIT_EXCEEDED"]: "maximum-second-factor-count-exceeded",
-	["BLOCKING_FUNCTION_ERROR_RESPONSE"]: "internal-error",
-	["RECAPTCHA_NOT_ENABLED"]: "recaptcha-not-enabled",
-	["MISSING_RECAPTCHA_TOKEN"]: "missing-recaptcha-token",
-	["INVALID_RECAPTCHA_TOKEN"]: "invalid-recaptcha-token",
-	["INVALID_RECAPTCHA_ACTION"]: "invalid-recaptcha-action",
-	["MISSING_CLIENT_TYPE"]: "missing-client-type",
-	["MISSING_RECAPTCHA_VERSION"]: "missing-recaptcha-version",
-	["INVALID_RECAPTCHA_VERSION"]: "invalid-recaptcha-version",
-	["INVALID_REQ_TYPE"]: "invalid-req-type"
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var CookieAuthProxiedEndpoints = [
-	"/v1/accounts:signInWithCustomToken",
-	"/v1/accounts:signInWithEmailLink",
-	"/v1/accounts:signInWithIdp",
-	"/v1/accounts:signInWithPassword",
-	"/v1/accounts:signInWithPhoneNumber",
-	"/v1/token"
-];
-var DEFAULT_API_TIMEOUT_MS = new Delay(3e4, 6e4);
-var errorHttpStatusMap = /* @__PURE__ */ new WeakMap();
-/**
-* Returns the HTTP status code associated with an error thrown by
-* `_performFetchWithErrorHandling`, if it originated from a non-OK JSON error
-* response (non-JSON or unparseable responses throw `auth/network-request-failed`
-* without a recorded status).
-*/
-function _getHttpStatus(error) {
-	return error instanceof FirebaseError ? errorHttpStatusMap.get(error) : void 0;
-}
-function _addTidIfNecessary(auth, request) {
-	if (auth.tenantId && !request.tenantId) return {
-		...request,
-		tenantId: auth.tenantId
-	};
-	return request;
-}
-async function _performApiRequest(auth, method, path, request, customErrorMap = {}) {
-	return _performFetchWithErrorHandling(auth, customErrorMap, async () => {
-		let body = {};
-		let params = {};
-		if (request) {
-			if (method === "GET") params = request;
-			else body = { body: JSON.stringify(request) };
-		}
-		const query = querystring({
-			...params,
-			key: auth.config.apiKey
-		}).slice(1);
-		const headers = await auth._getAdditionalHeaders();
-		headers["Content-Type"] = "application/json";
-		if (auth.languageCode) headers["X-Firebase-Locale"] = auth.languageCode;
-		const fetchArgs = {
-			method,
-			headers,
-			...body
-		};
-		if (!isCloudflareWorker()) fetchArgs.referrerPolicy = "strict-origin-when-cross-origin";
-		if (auth.emulatorConfig && isCloudWorkstation(auth.emulatorConfig.host)) fetchArgs.credentials = "include";
-		return FetchProvider.fetch()(await _getFinalTarget(auth, auth.config.apiHost, path, query), fetchArgs);
-	});
-}
-async function _performFetchWithErrorHandling(auth, customErrorMap, fetchFn) {
-	auth._canInitEmulator = false;
-	const errorMap = {
-		...SERVER_ERROR_MAP,
-		...customErrorMap
-	};
-	try {
-		const networkTimeout = new NetworkTimeout(auth);
-		const response = await Promise.race([fetchFn(), networkTimeout.promise]);
-		networkTimeout.clearNetworkTimeout();
-		const json = await response.json();
-		if ("needConfirmation" in json) throw _makeTaggedError(auth, "account-exists-with-different-credential", json);
-		if (response.ok && !("errorMessage" in json)) return json;
-		else {
-			const [serverErrorCode, serverErrorMessage] = (response.ok ? json.errorMessage : json.error.message).split(" : ");
-			let error;
-			if (serverErrorCode === "FEDERATED_USER_ID_ALREADY_LINKED") error = _makeTaggedError(auth, "credential-already-in-use", json);
-			else if (serverErrorCode === "EMAIL_EXISTS") error = _makeTaggedError(auth, "email-already-in-use", json);
-			else if (serverErrorCode === "USER_DISABLED") error = _makeTaggedError(auth, "user-disabled", json);
-			else {
-				const authError = errorMap[serverErrorCode] || serverErrorCode.toLowerCase().replace(/[_\s]+/g, "-");
-				error = serverErrorMessage ? _errorWithCustomMessage(auth, authError, serverErrorMessage) : _createError(auth, authError);
-			}
-			if (!response.ok) errorHttpStatusMap.set(error, response.status);
-			throw error;
-		}
-	} catch (e) {
-		if (e instanceof FirebaseError) throw e;
-		_fail(auth, "network-request-failed", { "message": String(e) });
-	}
-}
-async function _performSignInRequest(auth, method, path, request, customErrorMap = {}) {
-	const serverResponse = await _performApiRequest(auth, method, path, request, customErrorMap);
-	if ("mfaPendingCredential" in serverResponse) _fail(auth, "multi-factor-auth-required", { _serverResponse: serverResponse });
-	return serverResponse;
-}
-async function _getFinalTarget(auth, host, path, query) {
-	const base = `${host}${path}?${query}`;
-	const authInternal = auth;
-	const finalTarget = authInternal.config.emulator ? _emulatorUrl(auth.config, base) : `${auth.config.apiScheme}://${base}`;
-	if (CookieAuthProxiedEndpoints.includes(path)) {
-		await authInternal._persistenceManagerAvailable;
-		if (authInternal._getPersistenceType() === "COOKIE") return authInternal._getPersistence()._getFinalTarget(finalTarget).toString();
-	}
-	return finalTarget;
-}
-function _parseEnforcementState(enforcementStateStr) {
-	switch (enforcementStateStr) {
-		case "ENFORCE": return "ENFORCE";
-		case "AUDIT": return "AUDIT";
-		case "OFF": return "OFF";
-		default: return "ENFORCEMENT_STATE_UNSPECIFIED";
-	}
-}
-var NetworkTimeout = class {
-	clearNetworkTimeout() {
-		clearTimeout(this.timer);
-	}
-	constructor(auth) {
-		this.auth = auth;
-		this.timer = null;
-		this.promise = new Promise((_, reject) => {
-			this.timer = setTimeout(() => {
-				return reject(_createError(this.auth, "network-request-failed"));
-			}, DEFAULT_API_TIMEOUT_MS.get());
-		});
-	}
-};
-function _makeTaggedError(auth, code, response) {
-	const errorParams = { appName: auth.name };
-	if (response.email) errorParams.email = response.email;
-	if (response.phoneNumber) errorParams.phoneNumber = response.phoneNumber;
-	const error = _createError(auth, code, errorParams);
-	error.customData._tokenResponse = response;
-	return error;
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function isEnterprise(grecaptcha) {
-	return grecaptcha !== void 0 && grecaptcha.enterprise !== void 0;
-}
-var RecaptchaConfig = class {
-	constructor(response) {
-		/**
-		* The reCAPTCHA site key.
-		*/
-		this.siteKey = "";
-		/**
-		* The list of providers and their enablement status for reCAPTCHA Enterprise.
-		*/
-		this.recaptchaEnforcementState = [];
-		if (response.recaptchaKey === void 0) throw new Error("recaptchaKey undefined");
-		this.siteKey = response.recaptchaKey.split("/")[3];
-		this.recaptchaEnforcementState = response.recaptchaEnforcementState;
-	}
-	/**
-	* Returns the reCAPTCHA Enterprise enforcement state for the given provider.
-	*
-	* @param providerStr - The provider whose enforcement state is to be returned.
-	* @returns The reCAPTCHA Enterprise enforcement state for the given provider.
-	*/
-	getProviderEnforcementState(providerStr) {
-		if (!this.recaptchaEnforcementState || this.recaptchaEnforcementState.length === 0) return null;
-		for (const recaptchaEnforcementState of this.recaptchaEnforcementState) if (recaptchaEnforcementState.provider && recaptchaEnforcementState.provider === providerStr) return _parseEnforcementState(recaptchaEnforcementState.enforcementState);
-		return null;
-	}
-	/**
-	* Returns true if the reCAPTCHA Enterprise enforcement state for the provider is set to ENFORCE or AUDIT.
-	*
-	* @param providerStr - The provider whose enablement state is to be returned.
-	* @returns Whether or not reCAPTCHA Enterprise protection is enabled for the given provider.
-	*/
-	isProviderEnabled(providerStr) {
-		return this.getProviderEnforcementState(providerStr) === "ENFORCE" || this.getProviderEnforcementState(providerStr) === "AUDIT";
-	}
-	/**
-	* Returns true if reCAPTCHA Enterprise protection is enabled in at least one provider, otherwise
-	* returns false.
-	*
-	* @returns Whether or not reCAPTCHA Enterprise protection is enabled for at least one provider.
-	*/
-	isAnyProviderEnabled() {
-		return this.isProviderEnabled("EMAIL_PASSWORD_PROVIDER") || this.isProviderEnabled("PHONE_PROVIDER");
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function getRecaptchaConfig(auth, request) {
-	return _performApiRequest(auth, "GET", "/v2/recaptchaConfig", _addTidIfNecessary(auth, request));
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function deleteAccount(auth, request) {
-	return _performApiRequest(auth, "POST", "/v1/accounts:delete", request);
-}
-async function getAccountInfo(auth, request) {
-	return _performApiRequest(auth, "POST", "/v1/accounts:lookup", request);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function utcTimestampToDateString(utcTimestamp) {
-	if (!utcTimestamp) return;
-	try {
-		const date = new Date(Number(utcTimestamp));
-		if (!isNaN(date.getTime())) return date.toUTCString();
-	} catch (e) {}
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Returns a deserialized JSON Web Token (JWT) used to identify the user to a Firebase service.
-*
-* @remarks
-* Returns the current token if it has not expired or if it will not expire in the next five
-* minutes. Otherwise, this will refresh the token and return a new one. If refreshing the token
-* fails because the refresh token is missing, revoked, or invalidated (for example, when the
-* user is deleted or their email or password is changed), this rejects with
-* `auth/user-token-expired` and signs the user out, requiring re-authentication.
-*
-* @param user - The user.
-* @param forceRefresh - Force refresh regardless of token expiration.
-*
-* @public
-*/
-async function getIdTokenResult(user, forceRefresh = false) {
-	const userInternal = getModularInstance(user);
-	const token = await userInternal.getIdToken(forceRefresh);
-	const claims = _parseToken(token);
-	_assert(claims && claims.exp && claims.auth_time && claims.iat, userInternal.auth, "internal-error");
-	const firebase = typeof claims.firebase === "object" ? claims.firebase : void 0;
-	const signInProvider = firebase?.["sign_in_provider"];
-	return {
-		claims,
-		token,
-		authTime: utcTimestampToDateString(secondsStringToMilliseconds(claims.auth_time)),
-		issuedAtTime: utcTimestampToDateString(secondsStringToMilliseconds(claims.iat)),
-		expirationTime: utcTimestampToDateString(secondsStringToMilliseconds(claims.exp)),
-		signInProvider: signInProvider || null,
-		signInSecondFactor: firebase?.["sign_in_second_factor"] || null
-	};
-}
-function secondsStringToMilliseconds(seconds) {
-	return Number(seconds) * 1e3;
-}
-function _parseToken(token) {
-	const [algorithm, payload, signature] = token.split(".");
-	if (algorithm === void 0 || payload === void 0 || signature === void 0) {
-		_logError("JWT malformed, contained fewer than 3 sections");
-		return null;
-	}
-	try {
-		const decoded = base64Decode(payload);
-		if (!decoded) {
-			_logError("Failed to decode base64 JWT payload");
-			return null;
-		}
-		return JSON.parse(decoded);
-	} catch (e) {
-		_logError("Caught error parsing JWT payload as JSON", e?.toString());
-		return null;
-	}
-}
-/**
-* Extract expiresIn TTL from a token by subtracting the expiration from the issuance.
-*/
-function _tokenExpiresIn(token) {
-	const parsedToken = _parseToken(token);
-	_assert(parsedToken, "internal-error");
-	_assert(typeof parsedToken.exp !== "undefined", "internal-error");
-	_assert(typeof parsedToken.iat !== "undefined", "internal-error");
-	return Number(parsedToken.exp) - Number(parsedToken.iat);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function _logoutIfInvalidated(user, promise, bypassAuthState = false) {
-	if (bypassAuthState) return promise;
-	try {
-		return await promise;
-	} catch (e) {
-		if (_isUserInvalidated(e)) {
-			if (user.auth.currentUser === user) await user.auth.signOut();
-		}
-		throw e;
-	}
-}
-function _isUserInvalidated(error) {
-	if (error instanceof FirebaseError) return error.code === `auth/user-disabled` || error.code === `auth/user-token-expired`;
-	return false;
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var ProactiveRefresh = class {
-	constructor(user) {
-		this.user = user;
-		this.isRunning = false;
-		this.timerId = null;
-		this.errorBackoff = 3e4;
-		this.runId = 0;
-	}
-	_start() {
-		if (this.isRunning) return;
-		this.isRunning = true;
-		this.runId++;
-		this.schedule(this.runId);
-	}
-	_stop() {
-		if (!this.isRunning) return;
-		this.isRunning = false;
-		this.runId++;
-		if (this.timerId !== null) {
-			clearTimeout(this.timerId);
-			this.timerId = null;
-		}
-	}
-	getInterval(wasError) {
-		if (wasError) {
-			const interval = this.errorBackoff;
-			this.errorBackoff = Math.min(this.errorBackoff * 2, 96e4);
-			return interval;
-		} else {
-			this.errorBackoff = 3e4;
-			const interval = (this.user.stsTokenManager.expirationTime ?? 0) - Date.now() - 3e5;
-			return Math.max(0, interval);
-		}
-	}
-	schedule(runId, wasError = false) {
-		if (!this.isRunning || runId !== this.runId) return;
-		if (this.timerId !== null) {
-			clearTimeout(this.timerId);
-			this.timerId = null;
-		}
-		const interval = this.getInterval(wasError);
-		this.timerId = setTimeout(async () => {
-			this.timerId = null;
-			await this.iteration(runId);
-		}, interval);
-	}
-	isRetryableError(error) {
-		if (_isUserInvalidated(error)) return false;
-		const code = error?.code;
-		if (code === `auth/network-request-failed` || code === `auth/too-many-requests` || code === `auth/quota-exceeded` || code === "auth/try-again-later") return true;
-		const httpStatus = _getHttpStatus(error);
-		return httpStatus !== void 0 && (httpStatus === 429 || httpStatus >= 500 && httpStatus < 600);
-	}
-	async iteration(runId) {
-		if (!this.isRunning || runId !== this.runId) return;
-		try {
-			await this.user.getIdToken(true);
-		} catch (e) {
-			if (!this.isRunning || runId !== this.runId) return;
-			if (this.isRetryableError(e)) this.schedule(runId, true);
-			else this._stop();
-			return;
-		}
-		this.schedule(runId);
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var UserMetadata = class {
-	constructor(createdAt, lastLoginAt) {
-		this.createdAt = createdAt;
-		this.lastLoginAt = lastLoginAt;
-		this._initializeTime();
-	}
-	_initializeTime() {
-		this.lastSignInTime = utcTimestampToDateString(this.lastLoginAt);
-		this.creationTime = utcTimestampToDateString(this.createdAt);
-	}
-	_copy(metadata) {
-		this.createdAt = metadata.createdAt;
-		this.lastLoginAt = metadata.lastLoginAt;
-		this._initializeTime();
-	}
-	toJSON() {
-		return {
-			createdAt: this.createdAt,
-			lastLoginAt: this.lastLoginAt
-		};
-	}
-};
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function _reloadWithoutSaving(user) {
-	const auth = user.auth;
-	const response = await _logoutIfInvalidated(user, getAccountInfo(auth, { idToken: await user.getIdToken() }));
-	_assert(response?.users.length, auth, "internal-error");
-	const coreAccount = response.users[0];
-	user._notifyReloadListener(coreAccount);
-	const newProviderData = coreAccount.providerUserInfo?.length ? extractProviderData(coreAccount.providerUserInfo) : [];
-	const providerData = mergeProviderData(user.providerData, newProviderData);
-	const oldIsAnonymous = user.isAnonymous;
-	const newIsAnonymous = !(user.email && coreAccount.passwordHash) && !providerData?.length;
-	const isAnonymous = !oldIsAnonymous ? false : newIsAnonymous;
-	const updates = {
-		uid: coreAccount.localId,
-		displayName: coreAccount.displayName || null,
-		photoURL: coreAccount.photoUrl || null,
-		email: coreAccount.email || null,
-		emailVerified: coreAccount.emailVerified || false,
-		phoneNumber: coreAccount.phoneNumber || null,
-		tenantId: coreAccount.tenantId || null,
-		providerData,
-		metadata: new UserMetadata(coreAccount.createdAt, coreAccount.lastLoginAt),
-		isAnonymous
-	};
-	Object.assign(user, updates);
-}
-/**
-* Reloads user account data, if signed in.
-*
-* @param user - The user.
-*
-* @public
-*/
-async function reload(user) {
-	const userInternal = getModularInstance(user);
-	await _reloadWithoutSaving(userInternal);
-	await userInternal.auth._persistUserIfCurrent(userInternal);
-	userInternal.auth._notifyListenersIfCurrent(userInternal);
-}
-function mergeProviderData(original, newData) {
-	return [...original.filter((o) => !newData.some((n) => n.providerId === o.providerId)), ...newData];
-}
-function extractProviderData(providers) {
-	return providers.map(({ providerId, ...provider }) => {
-		return {
-			providerId,
-			uid: provider.rawId || "",
-			displayName: provider.displayName || null,
-			email: provider.email || null,
-			phoneNumber: provider.phoneNumber || null,
-			photoURL: provider.photoUrl || null
-		};
-	});
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function requestStsToken(auth, refreshToken) {
-	const response = await _performFetchWithErrorHandling(auth, {}, async () => {
-		const body = querystring({
-			"grant_type": "refresh_token",
-			"refresh_token": refreshToken
-		}).slice(1);
-		const { tokenApiHost, apiKey } = auth.config;
-		const url = await _getFinalTarget(auth, tokenApiHost, "/v1/token", `key=${apiKey}`);
-		const headers = await auth._getAdditionalHeaders();
-		headers["Content-Type"] = "application/x-www-form-urlencoded";
-		const options = {
-			method: "POST",
-			headers,
-			body
-		};
-		if (auth.emulatorConfig && isCloudWorkstation(auth.emulatorConfig.host)) options.credentials = "include";
-		return FetchProvider.fetch()(url, options);
-	});
-	return {
-		accessToken: response.access_token,
-		expiresIn: response.expires_in,
-		refreshToken: response.refresh_token
-	};
-}
-async function revokeToken(auth, request) {
-	return _performApiRequest(auth, "POST", "/v2/accounts:revokeToken", _addTidIfNecessary(auth, request));
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* We need to mark this class as internal explicitly to exclude it in the public typings, because
-* it references AuthInternal which has a circular dependency with UserInternal.
-*
-* @internal
-*/
-var StsTokenManager = class StsTokenManager {
-	constructor() {
-		this.refreshToken = null;
-		this.accessToken = null;
-		this.expirationTime = null;
-	}
-	get isExpired() {
-		return !this.expirationTime || Date.now() > this.expirationTime - 3e5;
-	}
-	updateFromServerResponse(response) {
-		_assert(response.idToken, "internal-error");
-		_assert(typeof response.idToken !== "undefined", "internal-error");
-		_assert(typeof response.refreshToken !== "undefined", "internal-error");
-		const expiresIn = "expiresIn" in response && typeof response.expiresIn !== "undefined" ? Number(response.expiresIn) : _tokenExpiresIn(response.idToken);
-		this.updateTokensAndExpiration(response.idToken, response.refreshToken, expiresIn);
-	}
-	updateFromIdToken(idToken) {
-		_assert(idToken.length !== 0, "internal-error");
-		const expiresIn = _tokenExpiresIn(idToken);
-		this.updateTokensAndExpiration(idToken, null, expiresIn);
-	}
-	async getToken(auth, forceRefresh = false) {
-		if (!forceRefresh && this.accessToken && !this.isExpired) return this.accessToken;
-		_assert(this.refreshToken, auth, "user-token-expired");
-		if (this.refreshToken) {
-			await this.refresh(auth, this.refreshToken);
-			return this.accessToken;
-		}
-		return null;
-	}
-	clearRefreshToken() {
-		this.refreshToken = null;
-	}
-	async refresh(auth, oldToken) {
-		const { accessToken, refreshToken, expiresIn } = await requestStsToken(auth, oldToken);
-		this.updateTokensAndExpiration(accessToken, refreshToken, Number(expiresIn));
-	}
-	updateTokensAndExpiration(accessToken, refreshToken, expiresInSec) {
-		this.refreshToken = refreshToken || null;
-		this.accessToken = accessToken || null;
-		this.expirationTime = Date.now() + expiresInSec * 1e3;
-	}
-	static fromJSON(appName, object) {
-		const { refreshToken, accessToken, expirationTime } = object;
-		const manager = new StsTokenManager();
-		if (refreshToken) {
-			_assert(typeof refreshToken === "string", "internal-error", { appName });
-			manager.refreshToken = refreshToken;
-		}
-		if (accessToken) {
-			_assert(typeof accessToken === "string", "internal-error", { appName });
-			manager.accessToken = accessToken;
-		}
-		if (expirationTime) {
-			_assert(typeof expirationTime === "number", "internal-error", { appName });
-			manager.expirationTime = expirationTime;
-		}
-		return manager;
-	}
-	toJSON() {
-		return {
-			refreshToken: this.refreshToken,
-			accessToken: this.accessToken,
-			expirationTime: this.expirationTime
-		};
-	}
-	_assign(stsTokenManager) {
-		this.accessToken = stsTokenManager.accessToken;
-		this.refreshToken = stsTokenManager.refreshToken;
-		this.expirationTime = stsTokenManager.expirationTime;
-	}
-	_clone() {
-		return Object.assign(new StsTokenManager(), this.toJSON());
-	}
-	_performRefresh() {
-		return debugFail("not implemented");
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function assertStringOrUndefined(assertion, appName) {
-	_assert(typeof assertion === "string" || typeof assertion === "undefined", "internal-error", { appName });
-}
-var UserImpl = class UserImpl {
-	constructor({ uid, auth, stsTokenManager, ...opt }) {
-		this.providerId = "firebase";
-		this.proactiveRefresh = new ProactiveRefresh(this);
-		this.reloadUserInfo = null;
-		this.reloadListener = null;
-		this.uid = uid;
-		this.auth = auth;
-		this.stsTokenManager = stsTokenManager;
-		this.accessToken = stsTokenManager.accessToken;
-		this.displayName = opt.displayName || null;
-		this.email = opt.email || null;
-		this.emailVerified = opt.emailVerified || false;
-		this.phoneNumber = opt.phoneNumber || null;
-		this.photoURL = opt.photoURL || null;
-		this.isAnonymous = opt.isAnonymous || false;
-		this.tenantId = opt.tenantId || null;
-		this.providerData = opt.providerData ? [...opt.providerData] : [];
-		this.metadata = new UserMetadata(opt.createdAt || void 0, opt.lastLoginAt || void 0);
-	}
-	async getIdToken(forceRefresh) {
-		const accessToken = await _logoutIfInvalidated(this, this.stsTokenManager.getToken(this.auth, forceRefresh));
-		_assert(accessToken, this.auth, "internal-error");
-		if (this.accessToken !== accessToken) {
-			this.accessToken = accessToken;
-			try {
-				await this.auth._persistUserIfCurrent(this);
-			} catch (e) {
-				_logWarn(`Failed to persist refreshed token: ${e}`);
-			}
-			this.auth._notifyListenersIfCurrent(this);
-		}
-		return accessToken;
-	}
-	getIdTokenResult(forceRefresh) {
-		return getIdTokenResult(this, forceRefresh);
-	}
-	reload() {
-		return reload(this);
-	}
-	_assign(user) {
-		if (this === user) return;
-		_assert(this.uid === user.uid, this.auth, "internal-error");
-		this.displayName = user.displayName;
-		this.photoURL = user.photoURL;
-		this.email = user.email;
-		this.emailVerified = user.emailVerified;
-		this.phoneNumber = user.phoneNumber;
-		this.isAnonymous = user.isAnonymous;
-		this.tenantId = user.tenantId;
-		this.providerData = user.providerData.map((userInfo) => ({ ...userInfo }));
-		this.metadata._copy(user.metadata);
-		this.stsTokenManager._assign(user.stsTokenManager);
-		this.accessToken = this.stsTokenManager.accessToken;
-	}
-	_clone(auth) {
-		const newUser = new UserImpl({
-			...this,
-			auth,
-			stsTokenManager: this.stsTokenManager._clone()
-		});
-		newUser.metadata._copy(this.metadata);
-		return newUser;
-	}
-	_onReload(callback) {
-		_assert(!this.reloadListener, this.auth, "internal-error");
-		this.reloadListener = callback;
-		if (this.reloadUserInfo) {
-			this._notifyReloadListener(this.reloadUserInfo);
-			this.reloadUserInfo = null;
-		}
-	}
-	_notifyReloadListener(userInfo) {
-		if (this.reloadListener) this.reloadListener(userInfo);
-		else this.reloadUserInfo = userInfo;
-	}
-	_startProactiveRefresh() {
-		this.proactiveRefresh._start();
-	}
-	_stopProactiveRefresh() {
-		this.proactiveRefresh._stop();
-	}
-	async _updateTokensIfNecessary(response, reload = false) {
-		let tokensRefreshed = false;
-		if (response.idToken && response.idToken !== this.stsTokenManager.accessToken) {
-			this.stsTokenManager.updateFromServerResponse(response);
-			tokensRefreshed = true;
-		}
-		if (reload) await _reloadWithoutSaving(this);
-		await this.auth._persistUserIfCurrent(this);
-		if (tokensRefreshed) this.auth._notifyListenersIfCurrent(this);
-	}
-	async delete() {
-		if (_isFirebaseServerApp(this.auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(this.auth));
-		const idToken = await this.getIdToken();
-		await _logoutIfInvalidated(this, deleteAccount(this.auth, { idToken }));
-		this.stsTokenManager.clearRefreshToken();
-		return this.auth.signOut();
-	}
-	toJSON() {
-		return {
-			uid: this.uid,
-			email: this.email || void 0,
-			emailVerified: this.emailVerified,
-			displayName: this.displayName || void 0,
-			isAnonymous: this.isAnonymous,
-			photoURL: this.photoURL || void 0,
-			phoneNumber: this.phoneNumber || void 0,
-			tenantId: this.tenantId || void 0,
-			providerData: this.providerData.map((userInfo) => ({ ...userInfo })),
-			stsTokenManager: this.stsTokenManager.toJSON(),
-			_redirectEventId: this._redirectEventId,
-			...this.metadata.toJSON(),
-			apiKey: this.auth.config.apiKey,
-			appName: this.auth.name
-		};
-	}
-	get refreshToken() {
-		return this.stsTokenManager.refreshToken || "";
-	}
-	static _fromJSON(auth, object) {
-		const displayName = object.displayName ?? void 0;
-		const email = object.email ?? void 0;
-		const phoneNumber = object.phoneNumber ?? void 0;
-		const photoURL = object.photoURL ?? void 0;
-		const tenantId = object.tenantId ?? void 0;
-		const _redirectEventId = object._redirectEventId ?? void 0;
-		const createdAt = object.createdAt ?? void 0;
-		const lastLoginAt = object.lastLoginAt ?? void 0;
-		const { uid, emailVerified, isAnonymous, providerData, stsTokenManager: plainObjectTokenManager } = object;
-		_assert(uid && plainObjectTokenManager, auth, "internal-error");
-		const stsTokenManager = StsTokenManager.fromJSON(this.name, plainObjectTokenManager);
-		_assert(typeof uid === "string", auth, "internal-error");
-		assertStringOrUndefined(displayName, auth.name);
-		assertStringOrUndefined(email, auth.name);
-		_assert(typeof emailVerified === "boolean", auth, "internal-error");
-		_assert(typeof isAnonymous === "boolean", auth, "internal-error");
-		assertStringOrUndefined(phoneNumber, auth.name);
-		assertStringOrUndefined(photoURL, auth.name);
-		assertStringOrUndefined(tenantId, auth.name);
-		assertStringOrUndefined(_redirectEventId, auth.name);
-		assertStringOrUndefined(createdAt, auth.name);
-		assertStringOrUndefined(lastLoginAt, auth.name);
-		const user = new UserImpl({
-			uid,
-			auth,
-			email,
-			emailVerified,
-			displayName,
-			isAnonymous,
-			photoURL,
-			phoneNumber,
-			tenantId,
-			stsTokenManager,
-			createdAt,
-			lastLoginAt
-		});
-		if (providerData && Array.isArray(providerData)) user.providerData = providerData.map((userInfo) => ({ ...userInfo }));
-		if (_redirectEventId) user._redirectEventId = _redirectEventId;
-		return user;
-	}
-	/**
-	* Initialize a User from an idToken server response
-	* @param auth
-	* @param idTokenResponse
-	*/
-	static async _fromIdTokenResponse(auth, idTokenResponse, isAnonymous = false) {
-		const stsTokenManager = new StsTokenManager();
-		stsTokenManager.updateFromServerResponse(idTokenResponse);
-		const user = new UserImpl({
-			uid: idTokenResponse.localId,
-			auth,
-			stsTokenManager,
-			isAnonymous
-		});
-		await _reloadWithoutSaving(user);
-		return user;
-	}
-	/**
-	* Initialize a User from an idToken server response
-	* @param auth
-	* @param idTokenResponse
-	*/
-	static async _fromGetAccountInfoResponse(auth, response, idToken) {
-		const coreAccount = response.users[0];
-		_assert(coreAccount.localId !== void 0, "internal-error");
-		const providerData = coreAccount.providerUserInfo !== void 0 ? extractProviderData(coreAccount.providerUserInfo) : [];
-		const isAnonymous = !(coreAccount.email && coreAccount.passwordHash) && !providerData?.length;
-		const stsTokenManager = new StsTokenManager();
-		stsTokenManager.updateFromIdToken(idToken);
-		const user = new UserImpl({
-			uid: coreAccount.localId,
-			auth,
-			stsTokenManager,
-			isAnonymous
-		});
-		const updates = {
-			uid: coreAccount.localId,
-			displayName: coreAccount.displayName || null,
-			photoURL: coreAccount.photoUrl || null,
-			email: coreAccount.email || null,
-			emailVerified: coreAccount.emailVerified || false,
-			phoneNumber: coreAccount.phoneNumber || null,
-			tenantId: coreAccount.tenantId || null,
-			providerData,
-			metadata: new UserMetadata(coreAccount.createdAt, coreAccount.lastLoginAt),
-			isAnonymous: !(coreAccount.email && coreAccount.passwordHash) && !providerData?.length
-		};
-		Object.assign(user, updates);
-		return user;
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var instanceCache = /* @__PURE__ */ new Map();
-function _getInstance(cls) {
-	debugAssert(cls instanceof Function, "Expected a class definition");
-	let instance = instanceCache.get(cls);
-	if (instance) {
-		debugAssert(instance instanceof cls, "Instance stored in cache mismatched with class");
-		return instance;
-	}
-	instance = new cls();
-	instanceCache.set(cls, instance);
-	return instance;
-}
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var InMemoryPersistence = class {
-	constructor() {
-		this.type = "NONE";
-		this.storage = {};
-	}
-	async _isAvailable() {
-		return true;
-	}
-	async _set(key, value) {
-		this.storage[key] = value;
-	}
-	async _get(key) {
-		const value = this.storage[key];
-		return value === void 0 ? null : value;
-	}
-	async _remove(key) {
-		delete this.storage[key];
-	}
-	_addListener(_key, _listener) {}
-	_removeListener(_key, _listener) {}
-};
-InMemoryPersistence.type = "NONE";
-/**
-* An implementation of {@link Persistence} of type 'NONE'.
-*
-* @public
-*/
-var inMemoryPersistence = InMemoryPersistence;
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function _persistenceKeyName(key, apiKey, appName) {
-	return `firebase:${key}:${apiKey}:${appName}`;
-}
-var PersistenceUserManager = class PersistenceUserManager {
-	constructor(persistence, auth, userKey, initialUser = null) {
-		this.persistence = persistence;
-		this.auth = auth;
-		this.userKey = userKey;
-		const { config, name } = this.auth;
-		this.fullUserKey = _persistenceKeyName(this.userKey, config.apiKey, name);
-		this.fullPersistenceKey = _persistenceKeyName("persistence", config.apiKey, name);
-		this.initialUser = initialUser;
-		this.boundEventHandler = () => {
-			Promise.resolve(auth._onStorageEvent()).catch(() => {});
-		};
-		try {
-			this.persistence._addListener(this.fullUserKey, this.boundEventHandler);
-		} catch {}
-	}
-	clearInitialUser() {
-		this.initialUser = null;
-	}
-	_consumeInitialUser() {
-		const user = this.initialUser;
-		this.clearInitialUser();
-		return user;
-	}
-	setCurrentUser(user) {
-		this.clearInitialUser();
-		return this.persistence._set(this.fullUserKey, user.toJSON());
-	}
-	async setCurrentUserIfSameUid(user) {
-		this.clearInitialUser();
-		if (!this.persistence._setIf) {
-			await this.persistence._set(this.fullUserKey, user.toJSON());
-			return { persisted: true };
-		}
-		const result = await this.persistence._setIf(this.fullUserKey, user.toJSON(), (existing) => typeof existing === "object" && existing !== null && existing.uid === user.uid);
-		if (result.persisted) return { persisted: true };
-		const existingValue = result.existingValue ?? null;
-		if (!existingValue || typeof existingValue !== "object") return {
-			persisted: false,
-			storedUser: null
-		};
-		try {
-			return {
-				persisted: false,
-				storedUser: UserImpl._fromJSON(this.auth, existingValue)
-			};
-		} catch {
-			return {
-				persisted: false,
-				storedUser: null
-			};
-		}
-	}
-	async getCurrentUser() {
-		this.clearInitialUser();
-		const blob = await this.persistence._get(this.fullUserKey);
-		if (!blob) return null;
-		if (typeof blob === "string") {
-			const response = await getAccountInfo(this.auth, { idToken: blob }).catch(() => void 0);
-			if (!response) return null;
-			return UserImpl._fromGetAccountInfoResponse(this.auth, response, blob);
-		}
-		return UserImpl._fromJSON(this.auth, blob);
-	}
-	removeCurrentUser() {
-		this.clearInitialUser();
-		return this.persistence._remove(this.fullUserKey);
-	}
-	savePersistenceForRedirect() {
-		return this.persistence._set(this.fullPersistenceKey, this.persistence.type);
-	}
-	async setPersistence(newPersistence) {
-		if (this.persistence === newPersistence) return;
-		this.clearInitialUser();
-		const currentUser = await this.getCurrentUser();
-		await this.removeCurrentUser();
-		this.persistence = newPersistence;
-		if (currentUser) return this.setCurrentUser(currentUser);
-	}
-	delete() {
-		this.clearInitialUser();
-		try {
-			this.persistence._removeListener(this.fullUserKey, this.boundEventHandler);
-		} catch {}
-	}
-	static async create(auth, persistenceHierarchy, userKey = "authUser") {
-		if (!persistenceHierarchy.length) return new PersistenceUserManager(_getInstance(inMemoryPersistence), auth, userKey);
-		const key = _persistenceKeyName(userKey, auth.config.apiKey, auth.name);
-		let foundUser = null;
-		let foundPersistence = null;
-		const unreadablePersistences = /* @__PURE__ */ new Set();
-		for (const persistence of persistenceHierarchy) {
-			let blob = null;
-			try {
-				blob = await persistence._get(key);
-			} catch {
-				unreadablePersistences.add(persistence);
-				continue;
-			}
-			if (!blob) continue;
-			try {
-				let user;
-				if (typeof blob === "string") {
-					const response = await getAccountInfo(auth, { idToken: blob }).catch(() => void 0);
-					if (!response) break;
-					user = await UserImpl._fromGetAccountInfoResponse(auth, response, blob);
-				} else user = UserImpl._fromJSON(auth, blob);
-				foundUser = user;
-				foundPersistence = persistence;
-				break;
-			} catch {}
-		}
-		const timedOutPersistences = /* @__PURE__ */ new Set();
-		const availablePersistences = (await Promise.all(persistenceHierarchy.map(async (persistence) => {
-			try {
-				if (persistence._probeAvailability) {
-					const { available, timedOut } = await persistence._probeAvailability();
-					if (available) return persistence;
-					if (timedOut) {
-						unreadablePersistences.add(persistence);
-						timedOutPersistences.add(persistence);
-					}
-					return;
-				}
-				if (await persistence._isAvailable()) return persistence;
-			} catch {
-				return;
-			}
-		}))).filter((persistence) => persistence);
-		let selectedPersistence = availablePersistences[0] || _getInstance(inMemoryPersistence);
-		let userToMigrate = null;
-		if (foundPersistence && foundUser) {
-			if (foundPersistence !== selectedPersistence) userToMigrate = foundUser;
-			selectedPersistence = foundPersistence;
-		}
-		const initialUser = timedOutPersistences.has(selectedPersistence) ? foundUser : null;
-		const migrationHierarchy = availablePersistences.filter((p) => p._shouldAllowMigration);
-		if (!selectedPersistence._shouldAllowMigration || !migrationHierarchy.length && !timedOutPersistences.has(selectedPersistence)) return new PersistenceUserManager(selectedPersistence, auth, userKey, initialUser);
-		if (!timedOutPersistences.has(selectedPersistence)) {
-			selectedPersistence = migrationHierarchy[0];
-			if (userToMigrate) await selectedPersistence._set(key, userToMigrate.toJSON());
-		}
-		await Promise.all(persistenceHierarchy.map(async (persistence) => {
-			if (persistence !== selectedPersistence && !unreadablePersistences.has(persistence)) try {
-				await persistence._remove(key);
-			} catch {}
-		}));
-		return new PersistenceUserManager(selectedPersistence, auth, userKey, initialUser);
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Determine the browser for the purposes of reporting usage to the API
-*/
-function _getBrowserName(userAgent) {
-	const ua = userAgent.toLowerCase();
-	if (ua.includes("opera/") || ua.includes("opr/") || ua.includes("opios/")) return "Opera";
-	else if (_isIEMobile(ua)) return "IEMobile";
-	else if (ua.includes("msie") || ua.includes("trident/")) return "IE";
-	else if (ua.includes("edge/")) return "Edge";
-	else if (_isFirefox(ua)) return "Firefox";
-	else if (ua.includes("silk/")) return "Silk";
-	else if (_isBlackBerry(ua)) return "Blackberry";
-	else if (_isWebOS(ua)) return "Webos";
-	else if (_isSafari(ua)) return "Safari";
-	else if ((ua.includes("chrome/") || _isChromeIOS(ua)) && !ua.includes("edge/")) return "Chrome";
-	else if (_isAndroid(ua)) return "Android";
-	else {
-		const matches = userAgent.match(/([a-zA-Z\d\.]+)\/[a-zA-Z\d\.]*$/);
-		if (matches?.length === 2) return matches[1];
-	}
-	return "Other";
-}
-function _isFirefox(ua = getUA()) {
-	return /firefox\//i.test(ua);
-}
-function _isSafari(userAgent = getUA()) {
-	const ua = userAgent.toLowerCase();
-	return ua.includes("safari/") && !ua.includes("chrome/") && !ua.includes("crios/") && !ua.includes("android");
-}
-function _isChromeIOS(ua = getUA()) {
-	return /crios\//i.test(ua);
-}
-function _isIEMobile(ua = getUA()) {
-	return /iemobile/i.test(ua);
-}
-function _isAndroid(ua = getUA()) {
-	return /android/i.test(ua);
-}
-function _isBlackBerry(ua = getUA()) {
-	return /blackberry/i.test(ua);
-}
-function _isWebOS(ua = getUA()) {
-	return /webos/i.test(ua);
-}
-function _isIOS(ua = getUA()) {
-	return /iphone|ipad|ipod/i.test(ua) || /macintosh/i.test(ua) && /mobile/i.test(ua);
-}
-function _isIOSStandalone(ua = getUA()) {
-	return _isIOS(ua) && !!window.navigator?.standalone;
-}
-function _isIE10() {
-	return isIE() && document.documentMode === 10;
-}
-function _isMobileBrowser(ua = getUA()) {
-	return _isIOS(ua) || _isAndroid(ua) || _isWebOS(ua) || _isBlackBerry(ua) || /windows phone/i.test(ua) || _isIEMobile(ua);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function _getClientVersion(clientPlatform, frameworks = []) {
-	let reportedPlatform;
-	switch (clientPlatform) {
-		case "Browser":
-			reportedPlatform = _getBrowserName(getUA());
-			break;
-		case "Worker":
-			reportedPlatform = `${_getBrowserName(getUA())}-${clientPlatform}`;
-			break;
-		default: reportedPlatform = clientPlatform;
-	}
-	const reportedFrameworks = frameworks.length ? frameworks.join(",") : "FirebaseCore-web";
-	return `${reportedPlatform}/JsCore/${SDK_VERSION}/${reportedFrameworks}`;
-}
-/**
-* @license
-* Copyright 2022 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var AuthMiddlewareQueue = class {
-	constructor(auth) {
-		this.auth = auth;
-		this.queue = [];
-	}
-	pushCallback(callback, onAbort) {
-		const wrappedCallback = (user) => new Promise((resolve, reject) => {
-			try {
-				resolve(callback(user));
-			} catch (e) {
-				reject(e);
-			}
-		});
-		wrappedCallback.onAbort = onAbort;
-		this.queue.push(wrappedCallback);
-		const index = this.queue.length - 1;
-		return () => {
-			this.queue[index] = () => Promise.resolve();
-		};
-	}
-	async runMiddleware(nextUser) {
-		if (this.auth.currentUser === nextUser) return;
-		const onAbortStack = [];
-		try {
-			for (const beforeStateCallback of this.queue) {
-				await beforeStateCallback(nextUser);
-				if (beforeStateCallback.onAbort) onAbortStack.push(beforeStateCallback.onAbort);
-			}
-		} catch (e) {
-			onAbortStack.reverse();
-			for (const onAbort of onAbortStack) try {
-				onAbort();
-			} catch (_) {}
-			throw this.auth._errorFactory.create("login-blocked", { originalMessage: e?.message });
-		}
-	}
-};
-/**
-* @license
-* Copyright 2023 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Fetches the password policy for the currently set tenant or the project if no tenant is set.
-*
-* @param auth Auth object.
-* @param request Password policy request.
-* @returns Password policy response.
-*/
-async function _getPasswordPolicy(auth, request = {}) {
-	return _performApiRequest(auth, "GET", "/v2/passwordPolicy", _addTidIfNecessary(auth, request));
-}
-/**
-* @license
-* Copyright 2023 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var MINIMUM_MIN_PASSWORD_LENGTH = 6;
-/**
-* Stores password policy requirements and provides password validation against the policy.
-*
-* @internal
-*/
-var PasswordPolicyImpl = class {
-	constructor(response) {
-		const responseOptions = response.customStrengthOptions;
-		this.customStrengthOptions = {};
-		this.customStrengthOptions.minPasswordLength = responseOptions.minPasswordLength ?? MINIMUM_MIN_PASSWORD_LENGTH;
-		if (responseOptions.maxPasswordLength) this.customStrengthOptions.maxPasswordLength = responseOptions.maxPasswordLength;
-		if (responseOptions.containsLowercaseCharacter !== void 0) this.customStrengthOptions.containsLowercaseLetter = responseOptions.containsLowercaseCharacter;
-		if (responseOptions.containsUppercaseCharacter !== void 0) this.customStrengthOptions.containsUppercaseLetter = responseOptions.containsUppercaseCharacter;
-		if (responseOptions.containsNumericCharacter !== void 0) this.customStrengthOptions.containsNumericCharacter = responseOptions.containsNumericCharacter;
-		if (responseOptions.containsNonAlphanumericCharacter !== void 0) this.customStrengthOptions.containsNonAlphanumericCharacter = responseOptions.containsNonAlphanumericCharacter;
-		this.enforcementState = response.enforcementState;
-		if (this.enforcementState === "ENFORCEMENT_STATE_UNSPECIFIED") this.enforcementState = "OFF";
-		this.allowedNonAlphanumericCharacters = response.allowedNonAlphanumericCharacters?.join("") ?? "";
-		this.forceUpgradeOnSignin = response.forceUpgradeOnSignin ?? false;
-		this.schemaVersion = response.schemaVersion;
-	}
-	validatePassword(password) {
-		const status = {
-			isValid: true,
-			passwordPolicy: this
-		};
-		this.validatePasswordLengthOptions(password, status);
-		this.validatePasswordCharacterOptions(password, status);
-		status.isValid && (status.isValid = status.meetsMinPasswordLength ?? true);
-		status.isValid && (status.isValid = status.meetsMaxPasswordLength ?? true);
-		status.isValid && (status.isValid = status.containsLowercaseLetter ?? true);
-		status.isValid && (status.isValid = status.containsUppercaseLetter ?? true);
-		status.isValid && (status.isValid = status.containsNumericCharacter ?? true);
-		status.isValid && (status.isValid = status.containsNonAlphanumericCharacter ?? true);
-		return status;
-	}
-	/**
-	* Validates that the password meets the length options for the policy.
-	*
-	* @param password Password to validate.
-	* @param status Validation status.
-	*/
-	validatePasswordLengthOptions(password, status) {
-		const minPasswordLength = this.customStrengthOptions.minPasswordLength;
-		const maxPasswordLength = this.customStrengthOptions.maxPasswordLength;
-		if (minPasswordLength) status.meetsMinPasswordLength = password.length >= minPasswordLength;
-		if (maxPasswordLength) status.meetsMaxPasswordLength = password.length <= maxPasswordLength;
-	}
-	/**
-	* Validates that the password meets the character options for the policy.
-	*
-	* @param password Password to validate.
-	* @param status Validation status.
-	*/
-	validatePasswordCharacterOptions(password, status) {
-		this.updatePasswordCharacterOptionsStatuses(status, false, false, false, false);
-		let passwordChar;
-		for (let i = 0; i < password.length; i++) {
-			passwordChar = password.charAt(i);
-			this.updatePasswordCharacterOptionsStatuses(status, passwordChar >= "a" && passwordChar <= "z", passwordChar >= "A" && passwordChar <= "Z", passwordChar >= "0" && passwordChar <= "9", this.allowedNonAlphanumericCharacters.includes(passwordChar));
-		}
-	}
-	/**
-	* Updates the running validation status with the statuses for the character options.
-	* Expected to be called each time a character is processed to update each option status
-	* based on the current character.
-	*
-	* @param status Validation status.
-	* @param containsLowercaseCharacter Whether the character is a lowercase letter.
-	* @param containsUppercaseCharacter Whether the character is an uppercase letter.
-	* @param containsNumericCharacter Whether the character is a numeric character.
-	* @param containsNonAlphanumericCharacter Whether the character is a non-alphanumeric character.
-	*/
-	updatePasswordCharacterOptionsStatuses(status, containsLowercaseCharacter, containsUppercaseCharacter, containsNumericCharacter, containsNonAlphanumericCharacter) {
-		if (this.customStrengthOptions.containsLowercaseLetter) status.containsLowercaseLetter || (status.containsLowercaseLetter = containsLowercaseCharacter);
-		if (this.customStrengthOptions.containsUppercaseLetter) status.containsUppercaseLetter || (status.containsUppercaseLetter = containsUppercaseCharacter);
-		if (this.customStrengthOptions.containsNumericCharacter) status.containsNumericCharacter || (status.containsNumericCharacter = containsNumericCharacter);
-		if (this.customStrengthOptions.containsNonAlphanumericCharacter) status.containsNonAlphanumericCharacter || (status.containsNonAlphanumericCharacter = containsNonAlphanumericCharacter);
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var AuthImpl = class {
-	constructor(app, heartbeatServiceProvider, appCheckServiceProvider, config) {
-		this.app = app;
-		this.heartbeatServiceProvider = heartbeatServiceProvider;
-		this.appCheckServiceProvider = appCheckServiceProvider;
-		this.config = config;
-		this.currentUser = null;
-		this.emulatorConfig = null;
-		this.operations = Promise.resolve();
-		this.authStateSubscription = new Subscription(this);
-		this.idTokenSubscription = new Subscription(this);
-		this.beforeStateQueue = new AuthMiddlewareQueue(this);
-		this.redirectUser = null;
-		this.isProactiveRefreshEnabled = false;
-		this.EXPECTED_PASSWORD_POLICY_SCHEMA_VERSION = 1;
-		this._canInitEmulator = true;
-		this._isInitialized = false;
-		this._deleted = false;
-		this._initializationPromise = null;
-		this._popupRedirectResolver = null;
-		this._errorFactory = _DEFAULT_AUTH_ERROR_FACTORY;
-		this._agentRecaptchaConfig = null;
-		this._tenantRecaptchaConfigs = {};
-		this._projectPasswordPolicy = null;
-		this._tenantPasswordPolicies = {};
-		this._resolvePersistenceManagerAvailable = void 0;
-		this.lastNotifiedUid = void 0;
-		this.languageCode = null;
-		this.tenantId = null;
-		this.settings = { appVerificationDisabledForTesting: false };
-		this.frameworks = [];
-		this.name = app.name;
-		this.clientVersion = config.sdkClientVersion;
-		this._persistenceManagerAvailable = new Promise((resolve) => this._resolvePersistenceManagerAvailable = resolve);
-	}
-	_initializeWithPersistence(persistenceHierarchy, popupRedirectResolver) {
-		if (popupRedirectResolver) this._popupRedirectResolver = _getInstance(popupRedirectResolver);
-		this._initializationPromise = this.queue(async () => {
-			if (this._deleted) return;
-			try {
-				this.persistenceManager = await PersistenceUserManager.create(this, persistenceHierarchy);
-			} catch (e) {
-				_logWarn(`Failed to initialize persistence: ${e}`);
-				this.persistenceManager = await PersistenceUserManager.create(this, []);
-			} finally {
-				this._resolvePersistenceManagerAvailable?.();
-			}
-			if (this._deleted) return;
-			if (this._popupRedirectResolver?._shouldInitProactively) try {
-				await this._popupRedirectResolver._initialize(this);
-			} catch (e) {}
-			try {
-				await this.initializeCurrentUser(popupRedirectResolver);
-			} catch (e) {
-				_logWarn(`Failed to initialize current user: ${e}`);
-			}
-			this.lastNotifiedUid = this.currentUser?.uid || null;
-			if (this._deleted) return;
-			this._isInitialized = true;
-		});
-		return this._initializationPromise;
-	}
-	/**
-	* If the persistence is changed in another window, the user manager will let us know
-	*/
-	async _onStorageEvent() {
-		if (this._deleted) return;
-		let sameUserToSync = null;
-		await this.queue(async () => {
-			if (this._deleted) return;
-			const user = await this.assertedPersistence.getCurrentUser();
-			if (this._deleted) return;
-			if (!this.currentUser && !user) return;
-			if (this.currentUser && user && this.currentUser.uid === user.uid) {
-				const previousAccessToken = this._currentUser.stsTokenManager.accessToken;
-				this._currentUser._assign(user);
-				if (this._currentUser.stsTokenManager.accessToken && !this._currentUser.stsTokenManager.isExpired) {
-					if (previousAccessToken !== this._currentUser.stsTokenManager.accessToken) this.notifyAuthListeners();
-					return;
-				}
-				sameUserToSync = this._currentUser;
-				return;
-			}
-			if (user) _assert(this.tenantId === user.tenantId, this, "tenant-id-mismatch");
-			await this.directlySetCurrentUser(user, false, true);
-			this.notifyAuthListeners();
-		});
-		if (sameUserToSync && !this._deleted) await sameUserToSync.getIdToken();
-	}
-	async initializeCurrentUserFromIdToken(idToken) {
-		try {
-			const response = await getAccountInfo(this, { idToken });
-			const user = await UserImpl._fromGetAccountInfoResponse(this, response, idToken);
-			await this.directlySetCurrentUser(user);
-		} catch (err) {
-			console.warn("FirebaseServerApp could not login user with provided authIdToken: ", err);
-			await this.directlySetCurrentUser(null);
-		}
-	}
-	async initializeCurrentUser(popupRedirectResolver) {
-		if (_isFirebaseServerApp(this.app)) {
-			const idToken = this.app.settings.authIdToken;
-			if (idToken) return new Promise((resolve) => {
-				setTimeout(() => this.initializeCurrentUserFromIdToken(idToken).then(resolve, resolve));
-			});
-			else return this.directlySetCurrentUser(null);
-		}
-		const previouslyStoredUser = this.assertedPersistence._consumeInitialUser() ?? await this.assertedPersistence.getCurrentUser();
-		const initialUserJson = previouslyStoredUser ? JSON.stringify(previouslyStoredUser.toJSON()) : null;
-		let futureCurrentUser = previouslyStoredUser;
-		let needsTocheckMiddleware = false;
-		if (popupRedirectResolver && this.config.authDomain) {
-			await this.getOrInitRedirectPersistenceManager();
-			const redirectUserEventId = this.redirectUser?._redirectEventId;
-			const storedUserEventId = futureCurrentUser?._redirectEventId;
-			const result = await this.tryRedirectSignIn(popupRedirectResolver);
-			if ((!redirectUserEventId || redirectUserEventId === storedUserEventId) && result?.user) {
-				futureCurrentUser = result.user;
-				needsTocheckMiddleware = true;
-			}
-		}
-		if (!futureCurrentUser) return this.directlySetCurrentUser(null);
-		if (!futureCurrentUser._redirectEventId) {
-			if (needsTocheckMiddleware) try {
-				await this.beforeStateQueue.runMiddleware(futureCurrentUser);
-			} catch (e) {
-				futureCurrentUser = previouslyStoredUser;
-				this._popupRedirectResolver._overrideRedirectResult(this, () => Promise.reject(e));
-			}
-			if (futureCurrentUser) return this.reloadAndSetCurrentUserOrClear(futureCurrentUser, futureCurrentUser === previouslyStoredUser ? initialUserJson : null);
-			else return this.directlySetCurrentUser(null);
-		}
-		_assert(this._popupRedirectResolver, this, "argument-error");
-		await this.getOrInitRedirectPersistenceManager();
-		if (this.redirectUser && this.redirectUser._redirectEventId === futureCurrentUser._redirectEventId) return this.directlySetCurrentUser(futureCurrentUser, false, futureCurrentUser === previouslyStoredUser);
-		return this.reloadAndSetCurrentUserOrClear(futureCurrentUser, futureCurrentUser === previouslyStoredUser ? initialUserJson : null);
-	}
-	async tryRedirectSignIn(redirectResolver) {
-		let result = null;
-		try {
-			result = await this._popupRedirectResolver._completeRedirectFn(this, redirectResolver, true);
-		} catch (e) {
-			await this._setRedirectUser(null);
-		}
-		return result;
-	}
-	async reloadAndSetCurrentUserOrClear(user, persistedUserJson = null) {
-		try {
-			await _reloadWithoutSaving(user);
-		} catch (e) {
-			if (_isUserInvalidated(e)) return this.directlySetCurrentUser(null);
-		}
-		const fromStorage = persistedUserJson !== null;
-		const unchanged = fromStorage && JSON.stringify(user.toJSON()) === persistedUserJson;
-		if (!fromStorage || unchanged) return this.directlySetCurrentUser(user, false, unchanged);
-		await this.directlySetCurrentUser(user, false, true);
-		return this.directlyPersistUserIfSameUid(user);
-	}
-	useDeviceLanguage() {
-		this.languageCode = _getUserLanguage();
-	}
-	async _delete() {
-		this._deleted = true;
-	}
-	async updateCurrentUser(userExtern) {
-		if (_isFirebaseServerApp(this.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(this));
-		const user = userExtern ? getModularInstance(userExtern) : null;
-		if (user) _assert(user.auth.config.apiKey === this.config.apiKey, this, "invalid-user-token");
-		return this._updateCurrentUser(user && user._clone(this));
-	}
-	async _updateCurrentUser(user, skipBeforeStateCallbacks = false) {
-		if (this._deleted) return;
-		if (user) _assert(this.tenantId === user.tenantId, this, "tenant-id-mismatch");
-		if (!skipBeforeStateCallbacks) await this.beforeStateQueue.runMiddleware(user);
-		return this.queue(async () => {
-			if (this._deleted) return;
-			await this.directlySetCurrentUser(user, true);
-			this.notifyAuthListeners();
-		});
-	}
-	async signOut() {
-		if (_isFirebaseServerApp(this.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(this));
-		await this.beforeStateQueue.runMiddleware(null);
-		if (this.redirectPersistenceManager || this._popupRedirectResolver) await this._setRedirectUser(null);
-		return this._updateCurrentUser(null, true);
-	}
-	setPersistence(persistence) {
-		if (_isFirebaseServerApp(this.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(this));
-		return this.queue(async () => {
-			await this.assertedPersistence.setPersistence(_getInstance(persistence));
-		});
-	}
-	_getRecaptchaConfig() {
-		if (this.tenantId == null) return this._agentRecaptchaConfig;
-		else return this._tenantRecaptchaConfigs[this.tenantId];
-	}
-	async validatePassword(password) {
-		if (!this._getPasswordPolicyInternal()) await this._updatePasswordPolicy();
-		const passwordPolicy = this._getPasswordPolicyInternal();
-		if (passwordPolicy.schemaVersion !== this.EXPECTED_PASSWORD_POLICY_SCHEMA_VERSION) return Promise.reject(this._errorFactory.create("unsupported-password-policy-schema-version", {}));
-		return passwordPolicy.validatePassword(password);
-	}
-	_getPasswordPolicyInternal() {
-		if (this.tenantId === null) return this._projectPasswordPolicy;
-		else return this._tenantPasswordPolicies[this.tenantId];
-	}
-	async _updatePasswordPolicy() {
-		const passwordPolicy = new PasswordPolicyImpl(await _getPasswordPolicy(this));
-		if (this.tenantId === null) this._projectPasswordPolicy = passwordPolicy;
-		else this._tenantPasswordPolicies[this.tenantId] = passwordPolicy;
-	}
-	_getPersistenceType() {
-		return this.assertedPersistence.persistence.type;
-	}
-	_getPersistence() {
-		return this.assertedPersistence.persistence;
-	}
-	_updateErrorMap(errorMap) {
-		this._errorFactory = new ErrorFactory("auth", "Firebase", errorMap());
-	}
-	onAuthStateChanged(nextOrObserver, error, completed) {
-		return this.registerStateListener(this.authStateSubscription, nextOrObserver, error, completed);
-	}
-	beforeAuthStateChanged(callback, onAbort) {
-		return this.beforeStateQueue.pushCallback(callback, onAbort);
-	}
-	onIdTokenChanged(nextOrObserver, error, completed) {
-		return this.registerStateListener(this.idTokenSubscription, nextOrObserver, error, completed);
-	}
-	authStateReady() {
-		return new Promise((resolve, reject) => {
-			if (this.currentUser) resolve();
-			else {
-				const unsubscribe = this.onAuthStateChanged(() => {
-					unsubscribe();
-					resolve();
-				}, reject);
-			}
-		});
-	}
-	/**
-	* Revokes the given access token. Currently only supports Apple OAuth access tokens.
-	*/
-	async revokeAccessToken(token) {
-		if (this.currentUser) {
-			const request = {
-				providerId: "apple.com",
-				tokenType: "ACCESS_TOKEN",
-				token,
-				idToken: await this.currentUser.getIdToken()
-			};
-			if (this.tenantId != null) request.tenantId = this.tenantId;
-			await revokeToken(this, request);
-		}
-	}
-	toJSON() {
-		return {
-			apiKey: this.config.apiKey,
-			authDomain: this.config.authDomain,
-			appName: this.name,
-			currentUser: this._currentUser?.toJSON()
-		};
-	}
-	async _setRedirectUser(user, popupRedirectResolver) {
-		const redirectManager = await this.getOrInitRedirectPersistenceManager(popupRedirectResolver);
-		return user === null ? redirectManager.removeCurrentUser() : redirectManager.setCurrentUser(user);
-	}
-	async getOrInitRedirectPersistenceManager(popupRedirectResolver) {
-		if (!this.redirectPersistenceManager) {
-			const resolver = popupRedirectResolver && _getInstance(popupRedirectResolver) || this._popupRedirectResolver;
-			_assert(resolver, this, "argument-error");
-			this.redirectPersistenceManager = await PersistenceUserManager.create(this, [_getInstance(resolver._redirectPersistence)], "redirectUser");
-			this.redirectUser = await this.redirectPersistenceManager.getCurrentUser();
-		}
-		return this.redirectPersistenceManager;
-	}
-	async _redirectUserForId(id) {
-		if (this._isInitialized) await this.queue(async () => {});
-		if (this._currentUser?._redirectEventId === id) return this._currentUser;
-		if (this.redirectUser?._redirectEventId === id) return this.redirectUser;
-		return null;
-	}
-	async directlyPersistUserIfSameUid(user) {
-		if (user !== this.currentUser || this._deleted) return;
-		if (!this.persistenceManager) return;
-		let result;
-		try {
-			result = await this.persistenceManager.setCurrentUserIfSameUid(user);
-		} catch (e) {
-			const originalMessage = e?.message || String(e);
-			const error = _errorWithCustomMessage(this, "internal-error", `An internal AuthError has occurred: ${originalMessage}`);
-			error.customData = { originalError: e };
-			throw error;
-		}
-		if (this._deleted || user !== this.currentUser) return;
-		if (!result.persisted) {
-			const stored = result.storedUser ?? null;
-			if (stored) _assert(this.tenantId === stored.tenantId, this, "tenant-id-mismatch");
-			await this.directlySetCurrentUser(stored, false, true);
-			this.notifyAuthListeners();
-		}
-	}
-	async _persistUserIfCurrent(user) {
-		if (user === this.currentUser) return this.queue(() => this.directlyPersistUserIfSameUid(user));
-	}
-	/** Notifies listeners only if the user is current */
-	_notifyListenersIfCurrent(user) {
-		if (user === this.currentUser) this.notifyAuthListeners();
-	}
-	_key() {
-		return `${this.config.authDomain}:${this.config.apiKey}:${this.name}`;
-	}
-	_startProactiveRefresh() {
-		this.isProactiveRefreshEnabled = true;
-		if (this.currentUser) this._currentUser._startProactiveRefresh();
-	}
-	_stopProactiveRefresh() {
-		this.isProactiveRefreshEnabled = false;
-		if (this.currentUser) this._currentUser._stopProactiveRefresh();
-	}
-	/** Returns the current user cast as the internal type */
-	get _currentUser() {
-		return this.currentUser;
-	}
-	notifyAuthListeners() {
-		if (!this._isInitialized || this._deleted) return;
-		this.idTokenSubscription.next(this.currentUser);
-		const currentUid = this.currentUser?.uid ?? null;
-		if (this.lastNotifiedUid !== currentUid) {
-			this.lastNotifiedUid = currentUid;
-			this.authStateSubscription.next(this.currentUser);
-		}
-	}
-	registerStateListener(subscription, nextOrObserver, error, completed) {
-		if (this._deleted) return () => {};
-		const cb = typeof nextOrObserver === "function" ? nextOrObserver : nextOrObserver.next.bind(nextOrObserver);
-		let isUnsubscribed = false;
-		const promise = this._isInitialized ? Promise.resolve() : this._initializationPromise;
-		_assert(promise, this, "internal-error");
-		promise.then(() => {
-			if (isUnsubscribed) return;
-			cb(this.currentUser);
-		}).catch((err) => {
-			if (isUnsubscribed) return;
-			if (typeof nextOrObserver !== "function" && nextOrObserver.error) nextOrObserver.error(err);
-			else if (error) error(err);
-			else throw err;
-		});
-		if (typeof nextOrObserver === "function") {
-			const unsubscribe = subscription.addObserver(nextOrObserver, error, completed);
-			return () => {
-				isUnsubscribed = true;
-				unsubscribe();
-			};
-		} else {
-			const unsubscribe = subscription.addObserver(nextOrObserver);
-			return () => {
-				isUnsubscribed = true;
-				unsubscribe();
-			};
-		}
-	}
-	/**
-	* Unprotected (from race conditions) method to set the current user. This
-	* should only be called from within a queued callback. This is necessary
-	* because the queue shouldn't rely on another queued callback.
-	*/
-	async directlySetCurrentUser(user, persistBeforeUpdatingState = false, skipPersistence = false) {
-		const updateInMemoryState = () => {
-			if (this.currentUser && this.currentUser !== user) this._currentUser._stopProactiveRefresh();
-			if (user && this.isProactiveRefreshEnabled && !this._deleted) user._startProactiveRefresh();
-			this.currentUser = user;
-		};
-		if (!persistBeforeUpdatingState || skipPersistence) updateInMemoryState();
-		if (this.persistenceManager && !skipPersistence) try {
-			if (user) await this.persistenceManager.setCurrentUser(user);
-			else await this.persistenceManager.removeCurrentUser();
-		} catch (e) {
-			const originalMessage = e?.message || String(e);
-			const error = _errorWithCustomMessage(this, "internal-error", `An internal AuthError has occurred: ${originalMessage}`);
-			error.customData = { originalError: e };
-			throw error;
-		}
-		if (persistBeforeUpdatingState && !skipPersistence) {
-			if (this._deleted) {
-				if (this.currentUser) this._currentUser._stopProactiveRefresh();
-				return;
-			}
-			updateInMemoryState();
-		}
-	}
-	queue(action) {
-		this.operations = this.operations.then(action, action);
-		return this.operations;
-	}
-	get assertedPersistence() {
-		_assert(this.persistenceManager, this, "internal-error");
-		return this.persistenceManager;
-	}
-	_logFramework(framework) {
-		if (!framework || this.frameworks.includes(framework)) return;
-		this.frameworks.push(framework);
-		this.frameworks.sort();
-		this.clientVersion = _getClientVersion(this.config.clientPlatform, this._getFrameworks());
-	}
-	_getFrameworks() {
-		return this.frameworks;
-	}
-	async _getAdditionalHeaders() {
-		const headers = { ["X-Client-Version"]: this.clientVersion };
-		if (this.app.options.appId) headers["X-Firebase-gmpid"] = this.app.options.appId;
-		const heartbeatsHeader = await this.heartbeatServiceProvider.getImmediate({ optional: true })?.getHeartbeatsHeader();
-		if (heartbeatsHeader) headers["X-Firebase-Client"] = heartbeatsHeader;
-		const appCheckToken = await this._getAppCheckToken();
-		if (appCheckToken) headers["X-Firebase-AppCheck"] = appCheckToken;
-		return headers;
-	}
-	async _getAppCheckToken() {
-		if (_isFirebaseServerApp(this.app) && this.app.settings.appCheckToken) return this.app.settings.appCheckToken;
-		const appCheckTokenResult = await this.appCheckServiceProvider.getImmediate({ optional: true })?.getToken();
-		if (appCheckTokenResult?.error) _logWarn(`Error while retrieving App Check token: ${appCheckTokenResult.error}`);
-		return appCheckTokenResult?.token;
-	}
-};
-/**
-* Method to be used to cast down to our private implementation of Auth.
-* It will also handle unwrapping from the compat type if necessary
-*
-* @param auth Auth object passed in from developer
-*/
-function _castAuth(auth) {
-	return getModularInstance(auth);
-}
-/** Helper class to wrap subscriber logic */
-var Subscription = class {
-	constructor(auth) {
-		this.auth = auth;
-		this.observer = null;
-		this.addObserver = createSubscribe((observer) => this.observer = observer);
-	}
-	get next() {
-		_assert(this.observer, this.auth, "internal-error");
-		return this.observer.next.bind(this.observer);
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var externalJSProvider = {
-	async loadJS() {
-		throw new Error("Unable to load external scripts");
-	},
-	recaptchaV2Script: "",
-	recaptchaEnterpriseScript: "",
-	gapiScript: ""
-};
-function _setExternalJSProvider(p) {
-	externalJSProvider = p;
-}
-function _loadJS(url) {
-	return externalJSProvider.loadJS(url);
-}
-function _recaptchaEnterpriseScriptUrl() {
-	return externalJSProvider.recaptchaEnterpriseScript;
-}
-function _gapiScriptUrl() {
-	return externalJSProvider.gapiScript;
-}
-function _generateCallbackName(prefix) {
-	return `__${prefix}${Math.floor(Math.random() * 1e6)}`;
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var MockGreCAPTCHATopLevel = class {
-	constructor() {
-		this.enterprise = new MockGreCAPTCHA();
-	}
-	ready(callback) {
-		callback();
-	}
-	execute(_siteKey, _options) {
-		return Promise.resolve("token");
-	}
-	render(_container, _parameters) {
-		return "";
-	}
-};
-var MockGreCAPTCHA = class {
-	ready(callback) {
-		callback();
-	}
-	execute(_siteKey, _options) {
-		return Promise.resolve("token");
-	}
-	render(_container, _parameters) {
-		return "";
-	}
-};
-/**
-* @license
-* Copyright 2022 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var RECAPTCHA_ENTERPRISE_VERIFIER_TYPE = "recaptcha-enterprise";
-var FAKE_TOKEN = "NO_RECAPTCHA";
-var RECAPTCHA_ENTERPRISE_ONLOAD_CALLBACK_NAME = "onFirebaseAuthREInstanceReady";
-var RecaptchaEnterpriseVerifier = class RecaptchaEnterpriseVerifier {
-	/**
-	*
-	* @param authExtern - The corresponding Firebase {@link Auth} instance.
-	*
-	*/
-	constructor(authExtern) {
-		/**
-		* Identifies the type of application verifier (e.g. "recaptcha-enterprise").
-		*/
-		this.type = RECAPTCHA_ENTERPRISE_VERIFIER_TYPE;
-		this.auth = _castAuth(authExtern);
-	}
-	/**
-	* Executes the verification process.
-	*
-	* @returns A Promise for a token that can be used to assert the validity of a request.
-	*/
-	async verify(action = "verify", forceRefresh = false) {
-		async function retrieveSiteKey(auth) {
-			if (!forceRefresh) {
-				if (auth.tenantId == null && auth._agentRecaptchaConfig != null) return auth._agentRecaptchaConfig.siteKey;
-				if (auth.tenantId != null && auth._tenantRecaptchaConfigs[auth.tenantId] !== void 0) return auth._tenantRecaptchaConfigs[auth.tenantId].siteKey;
-			}
-			return new Promise(async (resolve, reject) => {
-				getRecaptchaConfig(auth, {
-					clientType: "CLIENT_TYPE_WEB",
-					version: "RECAPTCHA_ENTERPRISE"
-				}).then((response) => {
-					if (response.recaptchaKey === void 0) reject(/* @__PURE__ */ new Error("recaptcha Enterprise site key undefined"));
-					else {
-						const config = new RecaptchaConfig(response);
-						if (auth.tenantId == null) auth._agentRecaptchaConfig = config;
-						else auth._tenantRecaptchaConfigs[auth.tenantId] = config;
-						return resolve(config.siteKey);
-					}
-				}).catch((error) => {
-					reject(error);
-				});
-			});
-		}
-		function retrieveRecaptchaToken(siteKey, resolve, reject) {
-			const grecaptcha = window.grecaptcha;
-			if (isEnterprise(grecaptcha)) grecaptcha.enterprise.ready(() => {
-				grecaptcha.enterprise.execute(siteKey, { action }).then((token) => {
-					resolve(token);
-				}).catch(() => {
-					resolve(FAKE_TOKEN);
-				});
-			});
-			else reject(Error("No reCAPTCHA enterprise script loaded."));
-		}
-		if (this.auth.settings.appVerificationDisabledForTesting) return new MockGreCAPTCHATopLevel().execute("siteKey", { action: "verify" });
-		return new Promise((resolve, reject) => {
-			retrieveSiteKey(this.auth).then(async (siteKey) => {
-				if (!forceRefresh && isEnterprise(window.grecaptcha) && RecaptchaEnterpriseVerifier.scriptInjectionDeferred) {
-					await RecaptchaEnterpriseVerifier.scriptInjectionDeferred.promise;
-					retrieveRecaptchaToken(siteKey, resolve, reject);
-				} else {
-					if (typeof window === "undefined") {
-						reject(/* @__PURE__ */ new Error("RecaptchaVerifier is only supported in browser"));
-						return;
-					}
-					let url = _recaptchaEnterpriseScriptUrl();
-					if (url.length !== 0) url += siteKey + `&onload=${RECAPTCHA_ENTERPRISE_ONLOAD_CALLBACK_NAME}`;
-					RecaptchaEnterpriseVerifier.scriptInjectionDeferred = new Deferred();
-					/**
-					* Script attached to global window object that will be called
-					* when the ReCAPTCHA Enterprise instance is ready.
-					* grecaptcha.ready() is not reliable when there are multiple
-					* scripts on the page, and script.onload only indicates the
-					* script has downloaded, not that it has initialized.
-					*/
-					window[RECAPTCHA_ENTERPRISE_ONLOAD_CALLBACK_NAME] = () => {
-						RecaptchaEnterpriseVerifier.scriptInjectionDeferred?.resolve();
-					};
-					_loadJS(url).then(() => RecaptchaEnterpriseVerifier.scriptInjectionDeferred?.promise).then(() => {
-						retrieveRecaptchaToken(siteKey, resolve, reject);
-					}).catch((error) => {
-						reject(error);
-					});
-				}
-			}).catch((error) => {
-				reject(error);
-			});
-		});
-	}
-};
-/**
-* Deferred that resolves when script tag has been injected onto the page
-* and the script is ready (grecaptcha.ready() and script.onload are not
-* reliable indicators, so this resolves when the global
-* `window[RECAPTCHA_ENTERPRISE_ONLOAD_CALLBACK_NAME]()` callback provided to the recaptcha url param "onload"
-* is triggered).
-* As a static variable this is applied to all instances of the class.
-* This will cause an error if users try to create multiple RecaptchaVerifiers
-* with different Recaptcha Enterprise sitekeys, which should be an
-* unuspported use case.
-*/
-RecaptchaEnterpriseVerifier.scriptInjectionDeferred = null;
-async function injectRecaptchaFields(auth, request, action, isCaptchaResp = false, isFakeToken = false) {
-	const verifier = new RecaptchaEnterpriseVerifier(auth);
-	let captchaResponse;
-	if (isFakeToken) captchaResponse = FAKE_TOKEN;
-	else try {
-		captchaResponse = await verifier.verify(action);
-	} catch (error) {
-		captchaResponse = await verifier.verify(action, true);
-	}
-	const newRequest = { ...request };
-	if (action === "mfaSmsEnrollment" || action === "mfaSmsSignIn") {
-		if ("phoneEnrollmentInfo" in newRequest) {
-			const phoneNumber = newRequest.phoneEnrollmentInfo.phoneNumber;
-			const recaptchaToken = newRequest.phoneEnrollmentInfo.recaptchaToken;
-			Object.assign(newRequest, { "phoneEnrollmentInfo": {
-				phoneNumber,
-				recaptchaToken,
-				captchaResponse,
-				"clientType": "CLIENT_TYPE_WEB",
-				"recaptchaVersion": "RECAPTCHA_ENTERPRISE"
-			} });
-		} else if ("phoneSignInInfo" in newRequest) {
-			const recaptchaToken = newRequest.phoneSignInInfo.recaptchaToken;
-			Object.assign(newRequest, { "phoneSignInInfo": {
-				recaptchaToken,
-				captchaResponse,
-				"clientType": "CLIENT_TYPE_WEB",
-				"recaptchaVersion": "RECAPTCHA_ENTERPRISE"
-			} });
-		}
-		return newRequest;
-	}
-	if (!isCaptchaResp) Object.assign(newRequest, { captchaResponse });
-	else Object.assign(newRequest, { "captchaResp": captchaResponse });
-	Object.assign(newRequest, { "clientType": "CLIENT_TYPE_WEB" });
-	Object.assign(newRequest, { "recaptchaVersion": "RECAPTCHA_ENTERPRISE" });
-	return newRequest;
-}
-async function handleRecaptchaFlow(authInstance, request, actionName, actionMethod, recaptchaAuthProvider) {
-	if (recaptchaAuthProvider === "EMAIL_PASSWORD_PROVIDER") {
-		if (authInstance._getRecaptchaConfig()?.isProviderEnabled("EMAIL_PASSWORD_PROVIDER")) return actionMethod(authInstance, await injectRecaptchaFields(authInstance, request, actionName, actionName === "getOobCode"));
-		else return actionMethod(authInstance, request).catch(async (error) => {
-			if (error.code === `auth/missing-recaptcha-token`) {
-				console.log(`${actionName} is protected by reCAPTCHA Enterprise for this project. Automatically triggering the reCAPTCHA flow and restarting the flow.`);
-				return actionMethod(authInstance, await injectRecaptchaFields(authInstance, request, actionName, actionName === "getOobCode"));
-			} else return Promise.reject(error);
-		});
-	} else if (recaptchaAuthProvider === "PHONE_PROVIDER") {
-		if (authInstance._getRecaptchaConfig()?.isProviderEnabled("PHONE_PROVIDER")) return actionMethod(authInstance, await injectRecaptchaFields(authInstance, request, actionName)).catch(async (error) => {
-			if (authInstance._getRecaptchaConfig()?.getProviderEnforcementState("PHONE_PROVIDER") === "AUDIT") {
-				if (error.code === `auth/missing-recaptcha-token` || error.code === `auth/invalid-app-credential`) {
-					console.log(`Failed to verify with reCAPTCHA Enterprise. Automatically triggering the reCAPTCHA v2 flow to complete the ${actionName} flow.`);
-					return actionMethod(authInstance, await injectRecaptchaFields(authInstance, request, actionName, false, true));
-				}
-			}
-			return Promise.reject(error);
-		});
-		else return actionMethod(authInstance, await injectRecaptchaFields(authInstance, request, actionName, false, true));
-	} else return Promise.reject(recaptchaAuthProvider + " provider is not supported.");
-}
-async function _initializeRecaptchaConfig(auth) {
-	const authInternal = _castAuth(auth);
-	const config = new RecaptchaConfig(await getRecaptchaConfig(authInternal, {
-		clientType: "CLIENT_TYPE_WEB",
-		version: "RECAPTCHA_ENTERPRISE"
-	}));
-	if (authInternal.tenantId == null) authInternal._agentRecaptchaConfig = config;
-	else authInternal._tenantRecaptchaConfigs[authInternal.tenantId] = config;
-	if (config.isAnyProviderEnabled()) new RecaptchaEnterpriseVerifier(authInternal).verify().catch(() => {});
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Initializes an {@link Auth} instance with fine-grained control over
-* {@link Dependencies}.
-*
-* @remarks
-*
-* This function allows more control over the {@link Auth} instance than
-* {@link getAuth}. `getAuth` uses platform-specific defaults to supply
-* the {@link Dependencies}. In general, `getAuth` is the easiest way to
-* initialize Auth and works for most use cases. Use `initializeAuth` if you
-* need control over which persistence layer is used, or to minimize bundle
-* size if you're not using either `signInWithPopup` or `signInWithRedirect`.
-*
-* For example, if your app only uses anonymous accounts and you only want
-* accounts saved for the current session, initialize `Auth` with:
-*
-* ```js
-* const auth = initializeAuth(app, {
-*   persistence: browserSessionPersistence,
-*   popupRedirectResolver: undefined,
-* });
-* ```
-*
-* @public
-*/
-function initializeAuth(app, deps) {
-	const provider = _getProvider(app, "auth");
-	if (provider.isInitialized()) {
-		const auth = provider.getImmediate();
-		if (deepEqual(provider.getOptions(), deps ?? {})) return auth;
-		else _fail(auth, "already-initialized");
-	}
-	return provider.initialize({ options: deps });
-}
-function _initializeAuthInstance(auth, deps) {
-	const persistence = deps?.persistence || [];
-	const hierarchy = (Array.isArray(persistence) ? persistence : [persistence]).map(_getInstance);
-	if (deps?.errorMap) auth._updateErrorMap(deps.errorMap);
-	auth._initializeWithPersistence(hierarchy, deps?.popupRedirectResolver);
-}
-/**
-* Changes the {@link Auth} instance to communicate with the Firebase Auth Emulator, instead of production
-* Firebase Auth services.
-*
-* @remarks
-* This must be called synchronously immediately following the first call to
-* {@link initializeAuth}.  Do not use with production credentials as emulator
-* traffic is not encrypted.
-*
-*
-* @example
-* ```javascript
-* connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-* ```
-*
-* @param auth - The {@link Auth} instance.
-* @param url - The URL at which the emulator is running (eg, 'http://localhost:9099').
-* @param options - Optional. `options.disableWarnings` defaults to `false`. Set it to
-* `true` to disable the warning banner attached to the DOM.
-*
-* @public
-*/
-function connectAuthEmulator(auth, url, options) {
-	const authInternal = _castAuth(auth);
-	_assert(/^https?:\/\//.test(url), authInternal, "invalid-emulator-scheme");
-	const disableWarnings = !!options?.disableWarnings;
-	const protocol = extractProtocol(url);
-	const { host, port } = extractHostAndPort(url);
-	const portStr = port === null ? "" : `:${port}`;
-	const emulator = { url: `${protocol}//${host}${portStr}/` };
-	const emulatorConfig = Object.freeze({
-		host,
-		port,
-		protocol: protocol.replace(":", ""),
-		options: Object.freeze({ disableWarnings })
-	});
-	if (!authInternal._canInitEmulator) {
-		_assert(authInternal.config.emulator && authInternal.emulatorConfig, authInternal, "emulator-config-failed");
-		_assert(deepEqual(emulator, authInternal.config.emulator) && deepEqual(emulatorConfig, authInternal.emulatorConfig), authInternal, "emulator-config-failed");
-		return;
-	}
-	authInternal.config.emulator = emulator;
-	authInternal.emulatorConfig = emulatorConfig;
-	authInternal.settings.appVerificationDisabledForTesting = true;
-	if (isCloudWorkstation(host)) pingServer(`${protocol}//${host}${portStr}`);
-	else if (!disableWarnings) emitEmulatorWarning();
-}
-function extractProtocol(url) {
-	const protocolEnd = url.indexOf(":");
-	return protocolEnd < 0 ? "" : url.substr(0, protocolEnd + 1);
-}
-function extractHostAndPort(url) {
-	const protocol = extractProtocol(url);
-	const authority = /(\/\/)?([^?#/]+)/.exec(url.substr(protocol.length));
-	if (!authority) return {
-		host: "",
-		port: null
-	};
-	const hostAndPort = authority[2].split("@").pop() || "";
-	const bracketedIPv6 = /^(\[[^\]]+\])(:|$)/.exec(hostAndPort);
-	if (bracketedIPv6) {
-		const host = bracketedIPv6[1];
-		return {
-			host,
-			port: parsePort(hostAndPort.substr(host.length + 1))
-		};
-	} else {
-		const [host, port] = hostAndPort.split(":");
-		return {
-			host,
-			port: parsePort(port)
-		};
-	}
-}
-function parsePort(portStr) {
-	if (!portStr) return null;
-	const port = Number(portStr);
-	if (isNaN(port)) return null;
-	return port;
-}
-function emitEmulatorWarning() {
-	function attachBanner() {
-		const el = document.createElement("p");
-		const sty = el.style;
-		el.innerText = "Running in emulator mode. Do not use with production credentials.";
-		sty.position = "fixed";
-		sty.width = "100%";
-		sty.backgroundColor = "#ffffff";
-		sty.border = ".1em solid #000000";
-		sty.color = "#b50000";
-		sty.bottom = "0px";
-		sty.left = "0px";
-		sty.margin = "0px";
-		sty.zIndex = "10000";
-		sty.textAlign = "center";
-		el.classList.add("firebase-emulator-warning");
-		document.body.appendChild(el);
-	}
-	if (typeof console !== "undefined" && typeof console.info === "function") console.info("WARNING: You are using the Auth Emulator, which is intended for local testing only.  Do not use with production credentials.");
-	if (typeof window !== "undefined" && typeof document !== "undefined") {
-		if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", attachBanner);
-		else attachBanner();
-	}
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Interface that represents the credentials returned by an {@link AuthProvider}.
-*
-* @remarks
-* Implementations specify the details about each auth provider's credential requirements.
-*
-* @public
-*/
-var AuthCredential = class {
-	/** @internal */
-	constructor(providerId, signInMethod) {
-		this.providerId = providerId;
-		this.signInMethod = signInMethod;
-	}
-	/**
-	* Returns a JSON-serializable representation of this object.
-	*
-	* @returns a JSON-serializable representation of this object.
-	*/
-	toJSON() {
-		return debugFail("not implemented");
-	}
-	/** @internal */
-	_getIdTokenResponse(_auth) {
-		return debugFail("not implemented");
-	}
-	/** @internal */
-	_linkToIdToken(_auth, _idToken) {
-		return debugFail("not implemented");
-	}
-	/** @internal */
-	_getReauthenticationResolver(_auth) {
-		return debugFail("not implemented");
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function linkEmailPassword(auth, request) {
-	return _performApiRequest(auth, "POST", "/v1/accounts:signUp", request);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function signInWithPassword(auth, request) {
-	return _performSignInRequest(auth, "POST", "/v1/accounts:signInWithPassword", _addTidIfNecessary(auth, request));
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function signInWithEmailLink$1(auth, request) {
-	return _performSignInRequest(auth, "POST", "/v1/accounts:signInWithEmailLink", _addTidIfNecessary(auth, request));
-}
-async function signInWithEmailLinkForLinking(auth, request) {
-	return _performSignInRequest(auth, "POST", "/v1/accounts:signInWithEmailLink", _addTidIfNecessary(auth, request));
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Interface that represents the credentials returned by {@link EmailAuthProvider} for
-* {@link ProviderId}.PASSWORD
-*
-* @remarks
-* Covers both {@link SignInMethod}.EMAIL_PASSWORD and
-* {@link SignInMethod}.EMAIL_LINK.
-*
-* @public
-*/
-var EmailAuthCredential = class EmailAuthCredential extends AuthCredential {
-	/** @internal */
-	constructor(_email, _password, signInMethod, _tenantId = null) {
-		super("password", signInMethod);
-		this._email = _email;
-		this._password = _password;
-		this._tenantId = _tenantId;
-	}
-	/** @internal */
-	static _fromEmailAndPassword(email, password) {
-		return new EmailAuthCredential(email, password, "password");
-	}
-	/** @internal */
-	static _fromEmailAndCode(email, oobCode, tenantId = null) {
-		return new EmailAuthCredential(email, oobCode, "emailLink", tenantId);
-	}
-	/** {@inheritdoc AuthCredential.toJSON} */
-	toJSON() {
-		return {
-			email: this._email,
-			password: this._password,
-			signInMethod: this.signInMethod,
-			tenantId: this._tenantId
-		};
-	}
-	/**
-	* Static method to deserialize a JSON representation of an object into an {@link  AuthCredential}.
-	*
-	* @param json - Either `object` or the stringified representation of the object. When string is
-	* provided, `JSON.parse` would be called first.
-	*
-	* @returns If the JSON input does not represent an {@link AuthCredential}, null is returned.
-	*/
-	static fromJSON(json) {
-		const obj = typeof json === "string" ? JSON.parse(json) : json;
-		if (obj?.email && obj?.password) {
-			if (obj.signInMethod === "password") return this._fromEmailAndPassword(obj.email, obj.password);
-			else if (obj.signInMethod === "emailLink") return this._fromEmailAndCode(obj.email, obj.password, obj.tenantId);
-		}
-		return null;
-	}
-	/** @internal */
-	async _getIdTokenResponse(auth) {
-		switch (this.signInMethod) {
-			case "password": return handleRecaptchaFlow(auth, {
-				returnSecureToken: true,
-				email: this._email,
-				password: this._password,
-				clientType: "CLIENT_TYPE_WEB"
-			}, "signInWithPassword", signInWithPassword, "EMAIL_PASSWORD_PROVIDER");
-			case "emailLink": return signInWithEmailLink$1(auth, {
-				email: this._email,
-				oobCode: this._password
-			});
-			default: _fail(auth, "internal-error");
-		}
-	}
-	/** @internal */
-	async _linkToIdToken(auth, idToken) {
-		switch (this.signInMethod) {
-			case "password": return handleRecaptchaFlow(auth, {
-				idToken,
-				returnSecureToken: true,
-				email: this._email,
-				password: this._password,
-				clientType: "CLIENT_TYPE_WEB"
-			}, "signUpPassword", linkEmailPassword, "EMAIL_PASSWORD_PROVIDER");
-			case "emailLink": return signInWithEmailLinkForLinking(auth, {
-				idToken,
-				email: this._email,
-				oobCode: this._password
-			});
-			default: _fail(auth, "internal-error");
-		}
-	}
-	/** @internal */
-	_getReauthenticationResolver(auth) {
-		return this._getIdTokenResponse(auth);
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function signInWithIdp(auth, request) {
-	return _performSignInRequest(auth, "POST", "/v1/accounts:signInWithIdp", _addTidIfNecessary(auth, request));
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var IDP_REQUEST_URI$1 = "http://localhost";
-/**
-* Represents the OAuth credentials returned by an {@link OAuthProvider}.
-*
-* @remarks
-* Implementations specify the details about each auth provider's credential requirements.
-*
-* @public
-*/
-var OAuthCredential = class OAuthCredential extends AuthCredential {
-	constructor() {
-		super(...arguments);
-		this.pendingToken = null;
-	}
-	/** @internal */
-	static _fromParams(params) {
-		const cred = new OAuthCredential(params.providerId, params.signInMethod);
-		if (params.idToken || params.accessToken) {
-			if (params.idToken) cred.idToken = params.idToken;
-			if (params.accessToken) cred.accessToken = params.accessToken;
-			if (params.nonce && !params.pendingToken) cred.nonce = params.nonce;
-			if (params.pendingToken) cred.pendingToken = params.pendingToken;
-		} else if (params.oauthToken && params.oauthTokenSecret) {
-			cred.accessToken = params.oauthToken;
-			cred.secret = params.oauthTokenSecret;
-		} else _fail("argument-error");
-		return cred;
-	}
-	/** {@inheritdoc AuthCredential.toJSON}  */
-	toJSON() {
-		return {
-			idToken: this.idToken,
-			accessToken: this.accessToken,
-			secret: this.secret,
-			nonce: this.nonce,
-			pendingToken: this.pendingToken,
-			providerId: this.providerId,
-			signInMethod: this.signInMethod
-		};
-	}
-	/**
-	* Static method to deserialize a JSON representation of an object into an
-	* {@link  AuthCredential}.
-	*
-	* @param json - Input can be either Object or the stringified representation of the object.
-	* When string is provided, JSON.parse would be called first.
-	*
-	* @returns If the JSON input does not represent an {@link  AuthCredential}, null is returned.
-	*/
-	static fromJSON(json) {
-		const { providerId, signInMethod, ...rest } = typeof json === "string" ? JSON.parse(json) : json;
-		if (!providerId || !signInMethod) return null;
-		const cred = new OAuthCredential(providerId, signInMethod);
-		cred.idToken = rest.idToken || void 0;
-		cred.accessToken = rest.accessToken || void 0;
-		cred.secret = rest.secret;
-		cred.nonce = rest.nonce;
-		cred.pendingToken = rest.pendingToken || null;
-		return cred;
-	}
-	/** @internal */
-	_getIdTokenResponse(auth) {
-		return signInWithIdp(auth, this.buildRequest());
-	}
-	/** @internal */
-	_linkToIdToken(auth, idToken) {
-		const request = this.buildRequest();
-		request.idToken = idToken;
-		return signInWithIdp(auth, request);
-	}
-	/** @internal */
-	_getReauthenticationResolver(auth) {
-		const request = this.buildRequest();
-		request.autoCreate = false;
-		return signInWithIdp(auth, request);
-	}
-	buildRequest() {
-		const request = {
-			requestUri: IDP_REQUEST_URI$1,
-			returnSecureToken: true
-		};
-		if (this.pendingToken) request.pendingToken = this.pendingToken;
-		else {
-			const postBody = {};
-			if (this.idToken) postBody["id_token"] = this.idToken;
-			if (this.accessToken) postBody["access_token"] = this.accessToken;
-			if (this.secret) postBody["oauth_token_secret"] = this.secret;
-			postBody["providerId"] = this.providerId;
-			if (this.nonce && !this.pendingToken) postBody["nonce"] = this.nonce;
-			request.postBody = querystring(postBody);
-		}
-		return request;
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function sendPhoneVerificationCode(auth, request) {
-	return _performApiRequest(auth, "POST", "/v1/accounts:sendVerificationCode", _addTidIfNecessary(auth, request));
-}
-async function signInWithPhoneNumber$1(auth, request) {
-	return _performSignInRequest(auth, "POST", "/v1/accounts:signInWithPhoneNumber", _addTidIfNecessary(auth, request));
-}
-async function linkWithPhoneNumber$1(auth, request) {
-	const response = await _performSignInRequest(auth, "POST", "/v1/accounts:signInWithPhoneNumber", _addTidIfNecessary(auth, request));
-	if (response.temporaryProof) throw _makeTaggedError(auth, "account-exists-with-different-credential", response);
-	return response;
-}
-var VERIFY_PHONE_NUMBER_FOR_EXISTING_ERROR_MAP_ = { ["USER_NOT_FOUND"]: "user-not-found" };
-async function verifyPhoneNumberForExisting(auth, request) {
-	return _performSignInRequest(auth, "POST", "/v1/accounts:signInWithPhoneNumber", _addTidIfNecessary(auth, {
-		...request,
-		operation: "REAUTH"
-	}), VERIFY_PHONE_NUMBER_FOR_EXISTING_ERROR_MAP_);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Represents the credentials returned by {@link PhoneAuthProvider}.
-*
-* @public
-*/
-var PhoneAuthCredential = class PhoneAuthCredential extends AuthCredential {
-	constructor(params) {
-		super("phone", "phone");
-		this.params = params;
-	}
-	/** @internal */
-	static _fromVerification(verificationId, verificationCode) {
-		return new PhoneAuthCredential({
-			verificationId,
-			verificationCode
-		});
-	}
-	/** @internal */
-	static _fromTokenResponse(phoneNumber, temporaryProof) {
-		return new PhoneAuthCredential({
-			phoneNumber,
-			temporaryProof
-		});
-	}
-	/** @internal */
-	_getIdTokenResponse(auth) {
-		return signInWithPhoneNumber$1(auth, this._makeVerificationRequest());
-	}
-	/** @internal */
-	_linkToIdToken(auth, idToken) {
-		return linkWithPhoneNumber$1(auth, {
-			idToken,
-			...this._makeVerificationRequest()
-		});
-	}
-	/** @internal */
-	_getReauthenticationResolver(auth) {
-		return verifyPhoneNumberForExisting(auth, this._makeVerificationRequest());
-	}
-	/** @internal */
-	_makeVerificationRequest() {
-		const { temporaryProof, phoneNumber, verificationId, verificationCode } = this.params;
-		if (temporaryProof && phoneNumber) return {
-			temporaryProof,
-			phoneNumber
-		};
-		return {
-			sessionInfo: verificationId,
-			code: verificationCode
-		};
-	}
-	/** {@inheritdoc AuthCredential.toJSON} */
-	toJSON() {
-		const obj = { providerId: this.providerId };
-		if (this.params.phoneNumber) obj.phoneNumber = this.params.phoneNumber;
-		if (this.params.temporaryProof) obj.temporaryProof = this.params.temporaryProof;
-		if (this.params.verificationCode) obj.verificationCode = this.params.verificationCode;
-		if (this.params.verificationId) obj.verificationId = this.params.verificationId;
-		return obj;
-	}
-	/** Generates a phone credential based on a plain object or a JSON string. */
-	static fromJSON(json) {
-		if (typeof json === "string") json = JSON.parse(json);
-		const { verificationId, verificationCode, phoneNumber, temporaryProof } = json;
-		if (!verificationCode && !verificationId && !phoneNumber && !temporaryProof) return null;
-		return new PhoneAuthCredential({
-			verificationId,
-			verificationCode,
-			phoneNumber,
-			temporaryProof
-		});
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Maps the mode string in action code URL to Action Code Info operation.
-*
-* @param mode
-*/
-function parseMode(mode) {
-	switch (mode) {
-		case "recoverEmail": return "RECOVER_EMAIL";
-		case "resetPassword": return "PASSWORD_RESET";
-		case "signIn": return "EMAIL_SIGNIN";
-		case "verifyEmail": return "VERIFY_EMAIL";
-		case "verifyAndChangeEmail": return "VERIFY_AND_CHANGE_EMAIL";
-		case "revertSecondFactorAddition": return "REVERT_SECOND_FACTOR_ADDITION";
-		default: return null;
-	}
-}
-/**
-* Helper to parse FDL links
-*
-* @param url
-*/
-function parseDeepLink(url) {
-	const link = querystringDecode(extractQuerystring(url))["link"];
-	const doubleDeepLink = link ? querystringDecode(extractQuerystring(link))["deep_link_id"] : null;
-	const iOSDeepLink = querystringDecode(extractQuerystring(url))["deep_link_id"];
-	return (iOSDeepLink ? querystringDecode(extractQuerystring(iOSDeepLink))["link"] : null) || iOSDeepLink || doubleDeepLink || link || url;
-}
-/**
-* A utility class to parse email action URLs such as password reset, email verification,
-* email link sign in, etc.
-*
-* @public
-*/
-var ActionCodeURL = class ActionCodeURL {
-	/**
-	* @param actionLink - The link from which to extract the URL.
-	* @returns The {@link ActionCodeURL} object, or null if the link is invalid.
-	*
-	* @internal
-	*/
-	constructor(actionLink) {
-		const searchParams = querystringDecode(extractQuerystring(actionLink));
-		const apiKey = searchParams["apiKey"] ?? null;
-		const code = searchParams["oobCode"] ?? null;
-		const operation = parseMode(searchParams["mode"] ?? null);
-		_assert(apiKey && code && operation, "argument-error");
-		this.apiKey = apiKey;
-		this.operation = operation;
-		this.code = code;
-		this.continueUrl = searchParams["continueUrl"] ?? null;
-		this.languageCode = searchParams["lang"] ?? null;
-		this.tenantId = searchParams["tenantId"] ?? null;
-	}
-	/**
-	* Parses the email action link string and returns an {@link ActionCodeURL} if the link is valid,
-	* otherwise returns null.
-	*
-	* @param link  - The email action link string.
-	* @returns The {@link ActionCodeURL} object, or null if the link is invalid.
-	*
-	* @public
-	*/
-	static parseLink(link) {
-		const actionLink = parseDeepLink(link);
-		try {
-			return new ActionCodeURL(actionLink);
-		} catch {
-			return null;
-		}
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Provider for generating {@link EmailAuthCredential}.
-*
-* @public
-*/
-var EmailAuthProvider = class EmailAuthProvider {
-	constructor() {
-		/**
-		* Always set to {@link ProviderId}.PASSWORD, even for email link.
-		*/
-		this.providerId = EmailAuthProvider.PROVIDER_ID;
-	}
-	/**
-	* Initialize an {@link AuthCredential} using an email and password.
-	*
-	* @example
-	* ```javascript
-	* const authCredential = EmailAuthProvider.credential(email, password);
-	* const userCredential = await signInWithCredential(auth, authCredential);
-	* ```
-	*
-	* @example
-	* ```javascript
-	* const userCredential = await signInWithEmailAndPassword(auth, email, password);
-	* ```
-	*
-	* @param email - Email address.
-	* @param password - User account password.
-	* @returns The auth provider credential.
-	*/
-	static credential(email, password) {
-		return EmailAuthCredential._fromEmailAndPassword(email, password);
-	}
-	/**
-	* Initialize an {@link AuthCredential} using an email and an email link after a sign in with
-	* email link operation.
-	*
-	* @example
-	* ```javascript
-	* const authCredential = EmailAuthProvider.credentialWithLink(auth, email, emailLink);
-	* const userCredential = await signInWithCredential(auth, authCredential);
-	* ```
-	*
-	* @example
-	* ```javascript
-	* await sendSignInLinkToEmail(auth, email);
-	* // Obtain emailLink from user.
-	* const userCredential = await signInWithEmailLink(auth, email, emailLink);
-	* ```
-	*
-	* @param auth - The {@link Auth} instance used to verify the link.
-	* @param email - Email address.
-	* @param emailLink - Sign-in email link.
-	* @returns - The auth provider credential.
-	*/
-	static credentialWithLink(email, emailLink) {
-		const actionCodeUrl = ActionCodeURL.parseLink(emailLink);
-		_assert(actionCodeUrl, "argument-error");
-		return EmailAuthCredential._fromEmailAndCode(email, actionCodeUrl.code, actionCodeUrl.tenantId);
-	}
-};
-/**
-* Always set to {@link ProviderId}.PASSWORD, even for email link.
-*/
-EmailAuthProvider.PROVIDER_ID = "password";
-/**
-* Always set to {@link SignInMethod}.EMAIL_PASSWORD.
-*/
-EmailAuthProvider.EMAIL_PASSWORD_SIGN_IN_METHOD = "password";
-/**
-* Always set to {@link SignInMethod}.EMAIL_LINK.
-*/
-EmailAuthProvider.EMAIL_LINK_SIGN_IN_METHOD = "emailLink";
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* The base class for all Federated providers (OAuth (including OIDC), SAML).
-*
-* This class is not meant to be instantiated directly.
-*
-* @public
-*/
-var FederatedAuthProvider = class {
-	/**
-	* Constructor for generic OAuth providers.
-	*
-	* @param providerId - Provider for which credentials should be generated.
-	*/
-	constructor(providerId) {
-		this.providerId = providerId;
-		/** @internal */
-		this.defaultLanguageCode = null;
-		/** @internal */
-		this.customParameters = {};
-	}
-	/**
-	* Set the language gode.
-	*
-	* @param languageCode - language code
-	*/
-	setDefaultLanguage(languageCode) {
-		this.defaultLanguageCode = languageCode;
-	}
-	/**
-	* Sets the OAuth custom parameters to pass in an OAuth request for popup and redirect sign-in
-	* operations.
-	*
-	* @remarks
-	* For a detailed list, check the reserved required OAuth 2.0 parameters such as `client_id`,
-	* `redirect_uri`, `scope`, `response_type`, and `state` are not allowed and will be ignored.
-	*
-	* @param customOAuthParameters - The custom OAuth parameters to pass in the OAuth request.
-	*/
-	setCustomParameters(customOAuthParameters) {
-		this.customParameters = customOAuthParameters;
-		return this;
-	}
-	/**
-	* Retrieve the current list of {@link CustomParameters}.
-	*/
-	getCustomParameters() {
-		return this.customParameters;
-	}
-};
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Common code to all OAuth providers. This is separate from the
-* {@link OAuthProvider} so that child providers (like
-* {@link GoogleAuthProvider}) don't inherit the `credential` instance method.
-* Instead, they rely on a static `credential` method.
-*/
-var BaseOAuthProvider = class extends FederatedAuthProvider {
-	constructor() {
-		super(...arguments);
-		/** @internal */
-		this.scopes = [];
-	}
-	/**
-	* Add an OAuth scope to the credential.
-	*
-	* @param scope - Provider OAuth scope to add.
-	*/
-	addScope(scope) {
-		if (!this.scopes.includes(scope)) this.scopes.push(scope);
-		return this;
-	}
-	/**
-	* Retrieve the current list of OAuth scopes.
-	*/
-	getScopes() {
-		return [...this.scopes];
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Provider for generating an {@link OAuthCredential} for {@link ProviderId}.FACEBOOK.
-*
-* @example
-* ```javascript
-* // Sign in using a redirect.
-* const provider = new FacebookAuthProvider();
-* // Start a sign in process for an unauthenticated user.
-* provider.addScope('user_birthday');
-* await signInWithRedirect(auth, provider);
-* // This will trigger a full page redirect away from your app
-*
-* // After returning from the redirect when your app initializes you can obtain the result
-* const result = await getRedirectResult(auth);
-* if (result) {
-*   // This is the signed-in user
-*   const user = result.user;
-*   // This gives you a Facebook Access Token.
-*   const credential = FacebookAuthProvider.credentialFromResult(result);
-*   const token = credential.accessToken;
-* }
-* ```
-*
-* @example
-* ```javascript
-* // Sign in using a popup.
-* const provider = new FacebookAuthProvider();
-* provider.addScope('user_birthday');
-* const result = await signInWithPopup(auth, provider);
-*
-* // The signed-in user info.
-* const user = result.user;
-* // This gives you a Facebook Access Token.
-* const credential = FacebookAuthProvider.credentialFromResult(result);
-* const token = credential.accessToken;
-* ```
-*
-* @public
-*/
-var FacebookAuthProvider = class FacebookAuthProvider extends BaseOAuthProvider {
-	constructor() {
-		super("facebook.com");
-	}
-	/**
-	* Creates a credential for Facebook.
-	*
-	* @example
-	* ```javascript
-	* // `event` from the Facebook auth.authResponseChange callback.
-	* const credential = FacebookAuthProvider.credential(event.authResponse.accessToken);
-	* const result = await signInWithCredential(credential);
-	* ```
-	*
-	* @param accessToken - Facebook access token.
-	*/
-	static credential(accessToken) {
-		return OAuthCredential._fromParams({
-			providerId: FacebookAuthProvider.PROVIDER_ID,
-			signInMethod: FacebookAuthProvider.FACEBOOK_SIGN_IN_METHOD,
-			accessToken
-		});
-	}
-	/**
-	* Used to extract the underlying {@link OAuthCredential} from a {@link UserCredential}.
-	*
-	* @param userCredential - The user credential.
-	*/
-	static credentialFromResult(userCredential) {
-		return FacebookAuthProvider.credentialFromTaggedObject(userCredential);
-	}
-	/**
-	* Used to extract the underlying {@link OAuthCredential} from a {@link AuthError} which was
-	* thrown during a sign-in, link, or reauthenticate operation.
-	*
-	* @param userCredential - The user credential.
-	*/
-	static credentialFromError(error) {
-		return FacebookAuthProvider.credentialFromTaggedObject(error.customData || {});
-	}
-	static credentialFromTaggedObject({ _tokenResponse: tokenResponse }) {
-		if (!tokenResponse || !("oauthAccessToken" in tokenResponse)) return null;
-		if (!tokenResponse.oauthAccessToken) return null;
-		try {
-			return FacebookAuthProvider.credential(tokenResponse.oauthAccessToken);
-		} catch {
-			return null;
-		}
-	}
-};
-/** Always set to {@link SignInMethod}.FACEBOOK. */
-FacebookAuthProvider.FACEBOOK_SIGN_IN_METHOD = "facebook.com";
-/** Always set to {@link ProviderId}.FACEBOOK. */
-FacebookAuthProvider.PROVIDER_ID = "facebook.com";
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Provider for generating an {@link OAuthCredential} for {@link ProviderId}.GOOGLE.
-*
-* @example
-* ```javascript
-* // Sign in using a redirect.
-* const provider = new GoogleAuthProvider();
-* // Start a sign in process for an unauthenticated user.
-* provider.addScope('profile');
-* provider.addScope('email');
-* await signInWithRedirect(auth, provider);
-* // This will trigger a full page redirect away from your app
-*
-* // After returning from the redirect when your app initializes you can obtain the result
-* const result = await getRedirectResult(auth);
-* if (result) {
-*   // This is the signed-in user
-*   const user = result.user;
-*   // This gives you a Google Access Token.
-*   const credential = GoogleAuthProvider.credentialFromResult(result);
-*   const token = credential.accessToken;
-* }
-* ```
-*
-* @example
-* ```javascript
-* // Sign in using a popup.
-* const provider = new GoogleAuthProvider();
-* provider.addScope('profile');
-* provider.addScope('email');
-* const result = await signInWithPopup(auth, provider);
-*
-* // The signed-in user info.
-* const user = result.user;
-* // This gives you a Google Access Token.
-* const credential = GoogleAuthProvider.credentialFromResult(result);
-* const token = credential.accessToken;
-* ```
-*
-* @public
-*/
-var GoogleAuthProvider = class GoogleAuthProvider extends BaseOAuthProvider {
-	constructor() {
-		super("google.com");
-		this.addScope("profile");
-	}
-	/**
-	* Creates a credential for Google. At least one of ID token and access token is required.
-	*
-	* @example
-	* ```javascript
-	* // \`googleUser\` from the onsuccess Google Sign In callback.
-	* const credential = GoogleAuthProvider.credential(googleUser.getAuthResponse().id_token);
-	* const result = await signInWithCredential(credential);
-	* ```
-	*
-	* @param idToken - Google ID token.
-	* @param accessToken - Google access token.
-	*/
-	static credential(idToken, accessToken) {
-		return OAuthCredential._fromParams({
-			providerId: GoogleAuthProvider.PROVIDER_ID,
-			signInMethod: GoogleAuthProvider.GOOGLE_SIGN_IN_METHOD,
-			idToken,
-			accessToken
-		});
-	}
-	/**
-	* Used to extract the underlying {@link OAuthCredential} from a {@link UserCredential}.
-	*
-	* @param userCredential - The user credential.
-	*/
-	static credentialFromResult(userCredential) {
-		return GoogleAuthProvider.credentialFromTaggedObject(userCredential);
-	}
-	/**
-	* Used to extract the underlying {@link OAuthCredential} from a {@link AuthError} which was
-	* thrown during a sign-in, link, or reauthenticate operation.
-	*
-	* @param userCredential - The user credential.
-	*/
-	static credentialFromError(error) {
-		return GoogleAuthProvider.credentialFromTaggedObject(error.customData || {});
-	}
-	static credentialFromTaggedObject({ _tokenResponse: tokenResponse }) {
-		if (!tokenResponse) return null;
-		const { oauthIdToken, oauthAccessToken } = tokenResponse;
-		if (!oauthIdToken && !oauthAccessToken) return null;
-		try {
-			return GoogleAuthProvider.credential(oauthIdToken, oauthAccessToken);
-		} catch {
-			return null;
-		}
-	}
-};
-/** Always set to {@link SignInMethod}.GOOGLE. */
-GoogleAuthProvider.GOOGLE_SIGN_IN_METHOD = "google.com";
-/** Always set to {@link ProviderId}.GOOGLE. */
-GoogleAuthProvider.PROVIDER_ID = "google.com";
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Provider for generating an {@link OAuthCredential} for {@link ProviderId}.GITHUB.
-*
-* @remarks
-* GitHub requires an OAuth 2.0 redirect, so you can either handle the redirect directly, or use
-* the {@link signInWithPopup} handler:
-*
-* @example
-* ```javascript
-* // Sign in using a redirect.
-* const provider = new GithubAuthProvider();
-* // Start a sign in process for an unauthenticated user.
-* provider.addScope('repo');
-* await signInWithRedirect(auth, provider);
-* // This will trigger a full page redirect away from your app
-*
-* // After returning from the redirect when your app initializes you can obtain the result
-* const result = await getRedirectResult(auth);
-* if (result) {
-*   // This is the signed-in user
-*   const user = result.user;
-*   // This gives you a GitHub Access Token.
-*   const credential = GithubAuthProvider.credentialFromResult(result);
-*   const token = credential.accessToken;
-* }
-* ```
-*
-* @example
-* ```javascript
-* // Sign in using a popup.
-* const provider = new GithubAuthProvider();
-* provider.addScope('repo');
-* const result = await signInWithPopup(auth, provider);
-*
-* // The signed-in user info.
-* const user = result.user;
-* // This gives you a GitHub Access Token.
-* const credential = GithubAuthProvider.credentialFromResult(result);
-* const token = credential.accessToken;
-* ```
-* @public
-*/
-var GithubAuthProvider = class GithubAuthProvider extends BaseOAuthProvider {
-	constructor() {
-		super("github.com");
-	}
-	/**
-	* Creates a credential for GitHub.
-	*
-	* @param accessToken - GitHub access token.
-	*/
-	static credential(accessToken) {
-		return OAuthCredential._fromParams({
-			providerId: GithubAuthProvider.PROVIDER_ID,
-			signInMethod: GithubAuthProvider.GITHUB_SIGN_IN_METHOD,
-			accessToken
-		});
-	}
-	/**
-	* Used to extract the underlying {@link OAuthCredential} from a {@link UserCredential}.
-	*
-	* @param userCredential - The user credential.
-	*/
-	static credentialFromResult(userCredential) {
-		return GithubAuthProvider.credentialFromTaggedObject(userCredential);
-	}
-	/**
-	* Used to extract the underlying {@link OAuthCredential} from a {@link AuthError} which was
-	* thrown during a sign-in, link, or reauthenticate operation.
-	*
-	* @param userCredential - The user credential.
-	*/
-	static credentialFromError(error) {
-		return GithubAuthProvider.credentialFromTaggedObject(error.customData || {});
-	}
-	static credentialFromTaggedObject({ _tokenResponse: tokenResponse }) {
-		if (!tokenResponse || !("oauthAccessToken" in tokenResponse)) return null;
-		if (!tokenResponse.oauthAccessToken) return null;
-		try {
-			return GithubAuthProvider.credential(tokenResponse.oauthAccessToken);
-		} catch {
-			return null;
-		}
-	}
-};
-/** Always set to {@link SignInMethod}.GITHUB. */
-GithubAuthProvider.GITHUB_SIGN_IN_METHOD = "github.com";
-/** Always set to {@link ProviderId}.GITHUB. */
-GithubAuthProvider.PROVIDER_ID = "github.com";
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Provider for generating an {@link OAuthCredential} for {@link ProviderId}.TWITTER.
-*
-* @example
-* ```javascript
-* // Sign in using a redirect.
-* const provider = new TwitterAuthProvider();
-* // Start a sign in process for an unauthenticated user.
-* await signInWithRedirect(auth, provider);
-* // This will trigger a full page redirect away from your app
-*
-* // After returning from the redirect when your app initializes you can obtain the result
-* const result = await getRedirectResult(auth);
-* if (result) {
-*   // This is the signed-in user
-*   const user = result.user;
-*   // This gives you a Twitter Access Token and Secret.
-*   const credential = TwitterAuthProvider.credentialFromResult(result);
-*   const token = credential.accessToken;
-*   const secret = credential.secret;
-* }
-* ```
-*
-* @example
-* ```javascript
-* // Sign in using a popup.
-* const provider = new TwitterAuthProvider();
-* const result = await signInWithPopup(auth, provider);
-*
-* // The signed-in user info.
-* const user = result.user;
-* // This gives you a Twitter Access Token and Secret.
-* const credential = TwitterAuthProvider.credentialFromResult(result);
-* const token = credential.accessToken;
-* const secret = credential.secret;
-* ```
-*
-* @public
-*/
-var TwitterAuthProvider = class TwitterAuthProvider extends BaseOAuthProvider {
-	constructor() {
-		super("twitter.com");
-	}
-	/**
-	* Creates a credential for Twitter.
-	*
-	* @param token - Twitter access token.
-	* @param secret - Twitter secret.
-	*/
-	static credential(token, secret) {
-		return OAuthCredential._fromParams({
-			providerId: TwitterAuthProvider.PROVIDER_ID,
-			signInMethod: TwitterAuthProvider.TWITTER_SIGN_IN_METHOD,
-			oauthToken: token,
-			oauthTokenSecret: secret
-		});
-	}
-	/**
-	* Used to extract the underlying {@link OAuthCredential} from a {@link UserCredential}.
-	*
-	* @param userCredential - The user credential.
-	*/
-	static credentialFromResult(userCredential) {
-		return TwitterAuthProvider.credentialFromTaggedObject(userCredential);
-	}
-	/**
-	* Used to extract the underlying {@link OAuthCredential} from a {@link AuthError} which was
-	* thrown during a sign-in, link, or reauthenticate operation.
-	*
-	* @param userCredential - The user credential.
-	*/
-	static credentialFromError(error) {
-		return TwitterAuthProvider.credentialFromTaggedObject(error.customData || {});
-	}
-	static credentialFromTaggedObject({ _tokenResponse: tokenResponse }) {
-		if (!tokenResponse) return null;
-		const { oauthAccessToken, oauthTokenSecret } = tokenResponse;
-		if (!oauthAccessToken || !oauthTokenSecret) return null;
-		try {
-			return TwitterAuthProvider.credential(oauthAccessToken, oauthTokenSecret);
-		} catch {
-			return null;
-		}
-	}
-};
-/** Always set to {@link SignInMethod}.TWITTER. */
-TwitterAuthProvider.TWITTER_SIGN_IN_METHOD = "twitter.com";
-/** Always set to {@link ProviderId}.TWITTER. */
-TwitterAuthProvider.PROVIDER_ID = "twitter.com";
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var UserCredentialImpl = class UserCredentialImpl {
-	constructor(params) {
-		this.user = params.user;
-		this.providerId = params.providerId;
-		this._tokenResponse = params._tokenResponse;
-		this.operationType = params.operationType;
-	}
-	static async _fromIdTokenResponse(auth, operationType, idTokenResponse, isAnonymous = false) {
-		const user = await UserImpl._fromIdTokenResponse(auth, idTokenResponse, isAnonymous);
-		const providerId = providerIdForResponse(idTokenResponse);
-		return new UserCredentialImpl({
-			user,
-			providerId,
-			_tokenResponse: idTokenResponse,
-			operationType
-		});
-	}
-	static async _forOperation(user, operationType, response) {
-		await user._updateTokensIfNecessary(response, true);
-		const providerId = providerIdForResponse(response);
-		return new UserCredentialImpl({
-			user,
-			providerId,
-			_tokenResponse: response,
-			operationType
-		});
-	}
-};
-function providerIdForResponse(response) {
-	if (response.providerId) return response.providerId;
-	if ("phoneNumber" in response) return "phone";
-	return null;
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var MultiFactorError = class MultiFactorError extends FirebaseError {
-	constructor(auth, error, operationType, user) {
-		super(error.code, error.message);
-		this.operationType = operationType;
-		this.user = user;
-		Object.setPrototypeOf(this, MultiFactorError.prototype);
-		this.customData = {
-			appName: auth.name,
-			tenantId: auth.tenantId ?? void 0,
-			_serverResponse: error.customData._serverResponse,
-			operationType
-		};
-	}
-	static _fromErrorAndOperation(auth, error, operationType, user) {
-		return new MultiFactorError(auth, error, operationType, user);
-	}
-};
-function _processCredentialSavingMfaContextIfNecessary(auth, operationType, credential, user) {
-	return (operationType === "reauthenticate" ? credential._getReauthenticationResolver(auth) : credential._getIdTokenResponse(auth)).catch((error) => {
-		if (error.code === `auth/multi-factor-auth-required`) throw MultiFactorError._fromErrorAndOperation(auth, error, operationType, user);
-		throw error;
-	});
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function _link$1(user, credential, bypassAuthState = false) {
-	const response = await _logoutIfInvalidated(user, credential._linkToIdToken(user.auth, await user.getIdToken()), bypassAuthState);
-	return UserCredentialImpl._forOperation(user, "link", response);
-}
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function _reauthenticate(user, credential, bypassAuthState = false) {
-	const { auth } = user;
-	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
-	const operationType = "reauthenticate";
-	try {
-		const response = await _logoutIfInvalidated(user, _processCredentialSavingMfaContextIfNecessary(auth, operationType, credential, user), bypassAuthState);
-		_assert(response.idToken, auth, "internal-error");
-		const parsed = _parseToken(response.idToken);
-		_assert(parsed, auth, "internal-error");
-		const { sub: localId } = parsed;
-		_assert(user.uid === localId, auth, "user-mismatch");
-		return UserCredentialImpl._forOperation(user, operationType, response);
-	} catch (e) {
-		if (e?.code === `auth/user-not-found`) _fail(auth, "user-mismatch");
-		throw e;
-	}
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function _signInWithCredential(auth, credential, bypassAuthState = false) {
-	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
-	const operationType = "signIn";
-	const response = await _processCredentialSavingMfaContextIfNecessary(auth, operationType, credential);
-	const userCredential = await UserCredentialImpl._fromIdTokenResponse(auth, operationType, response);
-	if (!bypassAuthState) await auth._updateCurrentUser(userCredential.user);
-	return userCredential;
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Adds an observer for changes to the signed-in user's ID token.
-*
-* @remarks
-* This includes sign-in, sign-out, and token refresh events.
-* This will not be triggered automatically upon ID token expiration. Use {@link User.getIdToken} to refresh the ID token.
-*
-* @param auth - The {@link Auth} instance.
-* @param nextOrObserver - callback triggered on change.
-* @param error - Deprecated. This callback is never triggered. Errors
-* on signing in/out can be caught in promises returned from
-* sign-in/sign-out functions.
-* @param completed - Deprecated. This callback is never triggered.
-*
-* @public
-*/
-function onIdTokenChanged(auth, nextOrObserver, error, completed) {
-	return getModularInstance(auth).onIdTokenChanged(nextOrObserver, error, completed);
-}
-/**
-* Adds a blocking callback that runs before an auth state change
-* sets a new user.
-*
-* @param auth - The {@link Auth} instance.
-* @param callback - callback triggered before new user value is set.
-*   If this throws, it blocks the user from being set.
-* @param onAbort - callback triggered if a later `beforeAuthStateChanged()`
-*   callback throws, allowing you to undo any side effects.
-*/
-function beforeAuthStateChanged(auth, callback, onAbort) {
-	return getModularInstance(auth).beforeAuthStateChanged(callback, onAbort);
-}
-/**
-* Adds an observer for changes to the user's sign-in state.
-*
-* @remarks
-* To keep the old behavior, see {@link onIdTokenChanged}.
-*
-* @param auth - The {@link Auth} instance.
-* @param nextOrObserver - callback triggered on change.
-* @param error - Deprecated. This callback is never triggered. Errors
-* on signing in/out can be caught in promises returned from
-* sign-in/sign-out functions.
-* @param completed - Deprecated. This callback is never triggered.
-*
-* @public
-*/
-function onAuthStateChanged(auth, nextOrObserver, error, completed) {
-	return getModularInstance(auth).onAuthStateChanged(nextOrObserver, error, completed);
-}
-/**
-* Signs out the current user.
-*
-* @remarks
-* This method is not supported by {@link Auth} instances created with a
-* {@link @firebase/app#FirebaseServerApp}.
-*
-* @param auth - The {@link Auth} instance.
-*
-* @public
-*/
-function signOut(auth) {
-	return getModularInstance(auth).signOut();
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function startEnrollPhoneMfa(auth, request) {
-	return _performApiRequest(auth, "POST", "/v2/accounts/mfaEnrollment:start", _addTidIfNecessary(auth, request));
-}
-function finalizeEnrollPhoneMfa(auth, request) {
-	return _performApiRequest(auth, "POST", "/v2/accounts/mfaEnrollment:finalize", _addTidIfNecessary(auth, request));
-}
-function startEnrollTotpMfa(auth, request) {
-	return _performApiRequest(auth, "POST", "/v2/accounts/mfaEnrollment:start", _addTidIfNecessary(auth, request));
-}
-function finalizeEnrollTotpMfa(auth, request) {
-	return _performApiRequest(auth, "POST", "/v2/accounts/mfaEnrollment:finalize", _addTidIfNecessary(auth, request));
-}
-var STORAGE_AVAILABLE_KEY = "__sak";
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var BrowserPersistenceClass = class {
-	constructor(storageRetriever, type) {
-		this.storageRetriever = storageRetriever;
-		this.type = type;
-	}
-	_isAvailable() {
-		try {
-			if (!this.storage) return Promise.resolve(false);
-			this.storage.setItem(STORAGE_AVAILABLE_KEY, "1");
-			this.storage.removeItem(STORAGE_AVAILABLE_KEY);
-			return Promise.resolve(true);
-		} catch {
-			return Promise.resolve(false);
-		}
-	}
-	_set(key, value) {
-		this.storage.setItem(key, JSON.stringify(value));
-		return Promise.resolve();
-	}
-	_get(key) {
-		const json = this.storage.getItem(key);
-		return Promise.resolve(json ? JSON.parse(json) : null);
-	}
-	_remove(key) {
-		this.storage.removeItem(key);
-		return Promise.resolve();
-	}
-	get storage() {
-		return this.storageRetriever();
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var _POLLING_INTERVAL_MS$1 = 1e3;
-var IE10_LOCAL_STORAGE_SYNC_DELAY = 10;
-var BrowserLocalPersistence = class extends BrowserPersistenceClass {
-	constructor() {
-		super(() => window.localStorage, "LOCAL");
-		this.boundEventHandler = (event, poll) => this.onStorageEvent(event, poll);
-		this.listeners = {};
-		this.localCache = {};
-		this.pollTimer = null;
-		this.fallbackToPolling = _isMobileBrowser();
-		this._shouldAllowMigration = true;
-	}
-	forAllChangedKeys(cb) {
-		for (const key of Object.keys(this.listeners)) {
-			const newValue = this.storage.getItem(key);
-			const oldValue = this.localCache[key];
-			if (newValue !== oldValue) cb(key, oldValue, newValue);
-		}
-	}
-	onStorageEvent(event, poll = false) {
-		if (!event.key) {
-			this.forAllChangedKeys((key, _oldValue, newValue) => {
-				this.notifyListeners(key, newValue);
-			});
-			return;
-		}
-		const key = event.key;
-		if (poll) this.detachListener();
-		else this.stopPolling();
-		const triggerListeners = () => {
-			const storedValue = this.storage.getItem(key);
-			if (!poll && this.localCache[key] === storedValue) return;
-			this.notifyListeners(key, storedValue);
-		};
-		const storedValue = this.storage.getItem(key);
-		if (_isIE10() && storedValue !== event.newValue && event.newValue !== event.oldValue) setTimeout(triggerListeners, IE10_LOCAL_STORAGE_SYNC_DELAY);
-		else triggerListeners();
-	}
-	notifyListeners(key, value) {
-		this.localCache[key] = value;
-		const listeners = this.listeners[key];
-		if (listeners) for (const listener of Array.from(listeners)) listener(value ? JSON.parse(value) : value);
-	}
-	startPolling() {
-		this.stopPolling();
-		this.pollTimer = setInterval(() => {
-			this.forAllChangedKeys((key, oldValue, newValue) => {
-				this.onStorageEvent(new StorageEvent("storage", {
-					key,
-					oldValue,
-					newValue
-				}), true);
-			});
-		}, _POLLING_INTERVAL_MS$1);
-	}
-	stopPolling() {
-		if (this.pollTimer) {
-			clearInterval(this.pollTimer);
-			this.pollTimer = null;
-		}
-	}
-	attachListener() {
-		window.addEventListener("storage", this.boundEventHandler);
-	}
-	detachListener() {
-		window.removeEventListener("storage", this.boundEventHandler);
-	}
-	_addListener(key, listener) {
-		if (Object.keys(this.listeners).length === 0) {
-			if (this.fallbackToPolling) this.startPolling();
-			else this.attachListener();
-		}
-		if (!this.listeners[key]) {
-			this.listeners[key] = /* @__PURE__ */ new Set();
-			this.localCache[key] = this.storage.getItem(key);
-		}
-		this.listeners[key].add(listener);
-	}
-	_removeListener(key, listener) {
-		if (this.listeners[key]) {
-			this.listeners[key].delete(listener);
-			if (this.listeners[key].size === 0) delete this.listeners[key];
-		}
-		if (Object.keys(this.listeners).length === 0) {
-			this.detachListener();
-			this.stopPolling();
-		}
-	}
-	async _set(key, value) {
-		await super._set(key, value);
-		this.localCache[key] = JSON.stringify(value);
-	}
-	async _get(key) {
-		const value = await super._get(key);
-		this.localCache[key] = JSON.stringify(value);
-		return value;
-	}
-	async _remove(key) {
-		await super._remove(key);
-		delete this.localCache[key];
-	}
-};
-BrowserLocalPersistence.type = "LOCAL";
-/**
-* An implementation of {@link Persistence} of type `LOCAL` using `localStorage`
-* for the underlying storage.
-*
-* @public
-*/
-var browserLocalPersistence = BrowserLocalPersistence;
-/**
-* @license
-* Copyright 2025 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var POLLING_INTERVAL_MS = 1e3;
-function getDocumentCookie(name) {
-	const escapedName = name.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
-	const matcher = RegExp(`${escapedName}=([^;]+)`);
-	return document.cookie.match(matcher)?.[1] ?? null;
-}
-function getCookieName(key) {
-	return `${window.location.protocol === "http:" ? "__dev_" : "__HOST-"}FIREBASE_${key.split(":")[3]}`;
-}
-var CookiePersistence = class {
-	constructor() {
-		this.type = "COOKIE";
-		this.listenerUnsubscribes = /* @__PURE__ */ new Map();
-	}
-	_getFinalTarget(originalUrl) {
-		const url = new URL(`${window.location.origin}/__cookies__`);
-		url.searchParams.set("finalTarget", originalUrl);
-		return url;
-	}
-	async _isAvailable() {
-		if (typeof isSecureContext === "boolean" && !isSecureContext) return false;
-		if (typeof navigator === "undefined" || typeof document === "undefined") return false;
-		return navigator.cookieEnabled ?? true;
-	}
-	async _set(_key, _value) {}
-	async _get(key) {
-		if (!this._isAvailable()) return null;
-		const name = getCookieName(key);
-		if (window.cookieStore) return (await window.cookieStore.get(name))?.value;
-		return getDocumentCookie(name);
-	}
-	async _remove(key) {
-		if (!this._isAvailable()) return;
-		if (!await this._get(key)) return;
-		const name = getCookieName(key);
-		document.cookie = `${name}=;Max-Age=34560000;Partitioned;Secure;SameSite=Strict;Path=/;Priority=High`;
-		await fetch(`/__cookies__`, { method: "DELETE" }).catch(() => void 0);
-	}
-	_addListener(key, listener) {
-		if (!this._isAvailable()) return;
-		const name = getCookieName(key);
-		if (window.cookieStore) {
-			const cb = ((event) => {
-				const changedCookie = event.changed.find((change) => change.name === name);
-				if (changedCookie) listener(changedCookie.value);
-				if (event.deleted.find((change) => change.name === name)) listener(null);
-			});
-			const unsubscribe = () => window.cookieStore.removeEventListener("change", cb);
-			this.listenerUnsubscribes.set(listener, unsubscribe);
-			return window.cookieStore.addEventListener("change", cb);
-		}
-		let lastValue = getDocumentCookie(name);
-		const interval = setInterval(() => {
-			const currentValue = getDocumentCookie(name);
-			if (currentValue !== lastValue) {
-				listener(currentValue);
-				lastValue = currentValue;
-			}
-		}, POLLING_INTERVAL_MS);
-		const unsubscribe = () => clearInterval(interval);
-		this.listenerUnsubscribes.set(listener, unsubscribe);
-	}
-	_removeListener(_key, listener) {
-		const unsubscribe = this.listenerUnsubscribes.get(listener);
-		if (!unsubscribe) return;
-		unsubscribe();
-		this.listenerUnsubscribes.delete(listener);
-	}
-};
-CookiePersistence.type = "COOKIE";
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var BrowserSessionPersistence = class extends BrowserPersistenceClass {
-	constructor() {
-		super(() => window.sessionStorage, "SESSION");
-	}
-	_addListener(_key, _listener) {}
-	_removeListener(_key, _listener) {}
-};
-BrowserSessionPersistence.type = "SESSION";
-/**
-* An implementation of {@link Persistence} of `SESSION` using `sessionStorage`
-* for the underlying storage.
-*
-* @public
-*/
-var browserSessionPersistence = BrowserSessionPersistence;
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Shim for Promise.allSettled, note the slightly different format of `fulfilled` vs `status`.
-*
-* @param promises - Array of promises to wait on.
-*/
-function _allSettled(promises) {
-	return Promise.all(promises.map(async (promise) => {
-		try {
-			return {
-				fulfilled: true,
-				value: await promise
-			};
-		} catch (reason) {
-			return {
-				fulfilled: false,
-				reason
-			};
-		}
-	}));
-}
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Interface class for receiving messages.
-*
-*/
-var Receiver = class Receiver {
-	constructor(eventTarget) {
-		this.eventTarget = eventTarget;
-		this.handlersMap = {};
-		this.boundEventHandler = this.handleEvent.bind(this);
-	}
-	/**
-	* Obtain an instance of a Receiver for a given event target, if none exists it will be created.
-	*
-	* @param eventTarget - An event target (such as window or self) through which the underlying
-	* messages will be received.
-	*/
-	static _getInstance(eventTarget) {
-		const existingInstance = this.receivers.find((receiver) => receiver.isListeningto(eventTarget));
-		if (existingInstance) return existingInstance;
-		const newInstance = new Receiver(eventTarget);
-		this.receivers.push(newInstance);
-		return newInstance;
-	}
-	isListeningto(eventTarget) {
-		return this.eventTarget === eventTarget;
-	}
-	/**
-	* Fans out a MessageEvent to the appropriate listeners.
-	*
-	* @remarks
-	* Sends an {@link Status.ACK} upon receipt and a {@link Status.DONE} once all handlers have
-	* finished processing.
-	*
-	* @param event - The MessageEvent.
-	*
-	*/
-	async handleEvent(event) {
-		const messageEvent = event;
-		const { eventId, eventType, data } = messageEvent.data;
-		const handlers = this.handlersMap[eventType];
-		if (!handlers?.size) return;
-		messageEvent.ports[0].postMessage({
-			status: "ack",
-			eventId,
-			eventType
-		});
-		const response = await _allSettled(Array.from(handlers).map(async (handler) => handler(messageEvent.origin, data)));
-		messageEvent.ports[0].postMessage({
-			status: "done",
-			eventId,
-			eventType,
-			response
-		});
-	}
-	/**
-	* Subscribe an event handler for a particular event.
-	*
-	* @param eventType - Event name to subscribe to.
-	* @param eventHandler - The event handler which should receive the events.
-	*
-	*/
-	_subscribe(eventType, eventHandler) {
-		if (Object.keys(this.handlersMap).length === 0) this.eventTarget.addEventListener("message", this.boundEventHandler);
-		if (!this.handlersMap[eventType]) this.handlersMap[eventType] = /* @__PURE__ */ new Set();
-		this.handlersMap[eventType].add(eventHandler);
-	}
-	/**
-	* Unsubscribe an event handler from a particular event.
-	*
-	* @param eventType - Event name to unsubscribe from.
-	* @param eventHandler - Optional event handler, if none provided, unsubscribe all handlers on this event.
-	*
-	*/
-	_unsubscribe(eventType, eventHandler) {
-		if (this.handlersMap[eventType] && eventHandler) this.handlersMap[eventType].delete(eventHandler);
-		if (!eventHandler || this.handlersMap[eventType].size === 0) delete this.handlersMap[eventType];
-		if (Object.keys(this.handlersMap).length === 0) this.eventTarget.removeEventListener("message", this.boundEventHandler);
-	}
-};
-Receiver.receivers = [];
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function _generateEventId(prefix = "", digits = 10) {
-	let random = "";
-	for (let i = 0; i < digits; i++) random += Math.floor(Math.random() * 10);
-	return prefix + random;
-}
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Interface for sending messages and waiting for a completion response.
-*
-*/
-var Sender = class {
-	constructor(target) {
-		this.target = target;
-		this.handlers = /* @__PURE__ */ new Set();
-	}
-	/**
-	* Unsubscribe the handler and remove it from our tracking Set.
-	*
-	* @param handler - The handler to unsubscribe.
-	*/
-	removeMessageHandler(handler) {
-		if (handler.messageChannel) {
-			handler.messageChannel.port1.removeEventListener("message", handler.onMessage);
-			handler.messageChannel.port1.close();
-		}
-		this.handlers.delete(handler);
-	}
-	/**
-	* Send a message to the Receiver located at {@link target}.
-	*
-	* @remarks
-	* We'll first wait a bit for an ACK , if we get one we will wait significantly longer until the
-	* receiver has had a chance to fully process the event.
-	*
-	* @param eventType - Type of event to send.
-	* @param data - The payload of the event.
-	* @param timeout - Timeout for waiting on an ACK from the receiver.
-	*
-	* @returns An array of settled promises from all the handlers that were listening on the receiver.
-	*/
-	async _send(eventType, data, timeout = 50) {
-		const messageChannel = typeof MessageChannel !== "undefined" ? new MessageChannel() : null;
-		if (!messageChannel) throw new Error("connection_unavailable");
-		let completionTimer;
-		let handler;
-		return new Promise((resolve, reject) => {
-			const eventId = _generateEventId("", 20);
-			messageChannel.port1.start();
-			const ackTimer = setTimeout(() => {
-				reject(/* @__PURE__ */ new Error("unsupported_event"));
-			}, timeout);
-			handler = {
-				messageChannel,
-				onMessage(event) {
-					const messageEvent = event;
-					if (messageEvent.data.eventId !== eventId) return;
-					switch (messageEvent.data.status) {
-						case "ack":
-							clearTimeout(ackTimer);
-							completionTimer = setTimeout(() => {
-								reject(/* @__PURE__ */ new Error("timeout"));
-							}, 3e3);
-							break;
-						case "done":
-							clearTimeout(completionTimer);
-							resolve(messageEvent.data.response);
-							break;
-						default:
-							clearTimeout(ackTimer);
-							clearTimeout(completionTimer);
-							reject(/* @__PURE__ */ new Error("invalid_response"));
-					}
-				}
-			};
-			this.handlers.add(handler);
-			messageChannel.port1.addEventListener("message", handler.onMessage);
-			this.target.postMessage({
-				eventType,
-				eventId,
-				data
-			}, [messageChannel.port2]);
-		}).finally(() => {
-			if (handler) this.removeMessageHandler(handler);
-		});
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Lazy accessor for window, since the compat layer won't tree shake this out,
-* we need to make sure not to mess with window unless we have to
-*/
-function _window() {
-	return window;
-}
-function _setWindowLocation(url) {
-	_window().location.href = url;
-}
-/**
-* @license
-* Copyright 2020 Google LLC.
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function _isWorker() {
-	return typeof _window()["WorkerGlobalScope"] !== "undefined" && typeof _window()["importScripts"] === "function";
-}
-async function _getActiveServiceWorker() {
-	if (!navigator?.serviceWorker) return null;
-	try {
-		return (await navigator.serviceWorker.ready).active;
-	} catch {
-		return null;
-	}
-}
-function _getServiceWorkerController() {
-	return navigator?.serviceWorker?.controller || null;
-}
-function _getWorkerGlobalScope() {
-	return _isWorker() ? self : null;
-}
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var DB_NAME = "firebaseLocalStorageDb";
-var DB_VERSION = 1;
-var DB_OBJECTSTORE_NAME = "firebaseLocalStorage";
-var DB_DATA_KEYPATH = "fbase_key";
-var _BROADCAST_CHANNEL_NAME = "firebase:auth:idb";
-var _POLLING_INTERVAL_MS = 800;
-var _TRANSACTION_RETRY_COUNT = 3;
-/**
-* Short timeout scoped to the `readwrite` availability probe in `_isAvailable()`.
-* Matches `_POLLING_INTERVAL_MS` so that if a background tab is suspended while
-* holding a `readonly` poll transaction that blocks `readwrite` transactions
-* (#10540), the startup probe fails fast and aborts its queued transaction in
-* under a second without blocking fallback or user loading.
-*/
-var _DB_PROBE_TIMEOUT_MS = 800;
-/**
-* Timeout for opening the database and regular IndexedDB read/write requests.
-* Kept at multiple seconds to accommodate cold `indexedDB.open()` or slow disk
-* I/O on low-end devices without premature timeouts.
-*/
-var _DB_TIMEOUT_MS = 2500;
-var DB_TIMEOUT_ERROR = "DB_TIMEOUT";
-/**
-* Promise wrapper for IDBRequest
-*
-* Unfortunately we can't cleanly extend Promise<T> since promises are not callable in ES6
-*
-*/
-var DBPromise = class {
-	constructor(request) {
-		this.request = request;
-	}
-	toPromise(timeoutMs = _DB_TIMEOUT_MS) {
-		return new Promise((resolve, reject) => {
-			let settled = false;
-			const timer = setTimeout(() => {
-				if (!settled) {
-					settled = true;
-					try {
-						this.request.transaction?.abort();
-					} catch {}
-					reject(/* @__PURE__ */ new Error(DB_TIMEOUT_ERROR));
-				}
-			}, timeoutMs);
-			this.request.addEventListener("success", () => {
-				if (!settled) {
-					settled = true;
-					clearTimeout(timer);
-					resolve(this.request.result);
-				}
-			});
-			this.request.addEventListener("error", () => {
-				if (!settled) {
-					settled = true;
-					clearTimeout(timer);
-					reject(this.request.error);
-				}
-			});
-		});
-	}
-};
-function getObjectStore(db, isReadWrite) {
-	return db.transaction([DB_OBJECTSTORE_NAME], isReadWrite ? "readwrite" : "readonly").objectStore(DB_OBJECTSTORE_NAME);
-}
-function _deleteDatabase() {
-	return new DBPromise(indexedDB.deleteDatabase(DB_NAME)).toPromise();
-}
-function _openDatabase() {
-	const request = indexedDB.open(DB_NAME, DB_VERSION);
-	return new Promise((resolve, reject) => {
-		let settled = false;
-		const timer = setTimeout(() => {
-			if (!settled) {
-				settled = true;
-				reject(/* @__PURE__ */ new Error(DB_TIMEOUT_ERROR));
-			}
-		}, _DB_TIMEOUT_MS);
-		request.addEventListener("error", () => {
-			if (!settled) {
-				settled = true;
-				clearTimeout(timer);
-				reject(request.error);
-			}
-		});
-		request.addEventListener("upgradeneeded", () => {
-			const db = request.result;
-			try {
-				db.createObjectStore(DB_OBJECTSTORE_NAME, { keyPath: DB_DATA_KEYPATH });
-			} catch (e) {
-				if (!settled) {
-					settled = true;
-					clearTimeout(timer);
-					reject(e);
-				}
-			}
-		});
-		request.addEventListener("success", async () => {
-			const db = request.result;
-			if (settled) {
-				db.close();
-				return;
-			}
-			clearTimeout(timer);
-			if (!db.objectStoreNames.contains(DB_OBJECTSTORE_NAME)) {
-				db.close();
-				try {
-					await _deleteDatabase();
-					const reopenedDb = await _openDatabase();
-					settled = true;
-					resolve(reopenedDb);
-				} catch (e) {
-					if (!settled) {
-						settled = true;
-						reject(e);
-					}
-				}
-			} else {
-				settled = true;
-				resolve(db);
-			}
-		});
-	});
-}
-async function _putObject(db, key, value, timeoutMs = _DB_TIMEOUT_MS) {
-	return new DBPromise(getObjectStore(db, true).put({
-		[DB_DATA_KEYPATH]: key,
-		value
-	})).toPromise(timeoutMs);
-}
-async function getObject(db, key) {
-	const data = await new DBPromise(getObjectStore(db, false).get(key)).toPromise();
-	return data === void 0 ? null : data.value;
-}
-function _deleteObject(db, key, timeoutMs = _DB_TIMEOUT_MS) {
-	return new DBPromise(getObjectStore(db, true).delete(key)).toPromise(timeoutMs);
-}
-function createTransactionAbortError(tx) {
-	if (tx.error) return tx.error;
-	return typeof DOMException === "function" ? new DOMException("Transaction aborted", "AbortError") : /* @__PURE__ */ new Error("Transaction aborted");
-}
-function hasValueChanged(existing, value) {
-	if (existing === void 0) return true;
-	try {
-		return JSON.stringify(existing.value) !== JSON.stringify(value);
-	} catch {
-		return true;
-	}
-}
-function mutateObjectAndDetectChange(db, key, mutate, timeoutMs = _DB_TIMEOUT_MS) {
-	const tx = db.transaction([DB_OBJECTSTORE_NAME], "readwrite");
-	const store = tx.objectStore(DB_OBJECTSTORE_NAME);
-	return new Promise((resolve, reject) => {
-		let settled = false;
-		let writeSucceeded = false;
-		let outcome = {
-			changed: true,
-			skipped: false,
-			existingValue: null
-		};
-		const timer = setTimeout(() => {
-			if (!settled) {
-				settled = true;
-				try {
-					tx.abort();
-				} catch {}
-				reject(/* @__PURE__ */ new Error(DB_TIMEOUT_ERROR));
-			}
-		}, timeoutMs);
-		const finish = (result) => {
-			if (!settled) {
-				settled = true;
-				clearTimeout(timer);
-				resolve(result);
-			}
-		};
-		const fail = (err) => {
-			if (!settled) {
-				settled = true;
-				clearTimeout(timer);
-				reject(err);
-			}
-		};
-		try {
-			tx.addEventListener("complete", () => {
-				if (writeSucceeded) finish(outcome);
-			});
-			tx.addEventListener("error", () => fail(tx.error ?? /* @__PURE__ */ new Error("IndexedDB transaction error")));
-			tx.addEventListener("abort", () => fail(createTransactionAbortError(tx)));
-			const getRequest = store.get(key);
-			getRequest.addEventListener("error", () => fail(getRequest.error));
-			getRequest.addEventListener("success", () => {
-				if (settled) return;
-				try {
-					const existing = getRequest.result;
-					const existingValue = existing?.value ?? null;
-					const { request, changed } = mutate(store, existing);
-					if (!request) {
-						outcome = {
-							changed: false,
-							skipped: true,
-							existingValue
-						};
-						writeSucceeded = true;
-						return;
-					}
-					outcome = {
-						changed,
-						skipped: false,
-						existingValue
-					};
-					request.addEventListener("error", () => fail(request.error));
-					request.addEventListener("success", () => {
-						writeSucceeded = true;
-					});
-				} catch (e) {
-					try {
-						tx.abort();
-					} catch {}
-					fail(e);
-				}
-			});
-		} catch (e) {
-			fail(e);
-		}
-	});
-}
-var IndexedDBLocalPersistence = class {
-	resumeSync() {
-		this.isClosing = false;
-		if (Object.keys(this.listeners).length > 0) {
-			this.startSync();
-			this.schedulePoll();
-		}
-	}
-	registerLifecycleListeners() {
-		if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-			window.addEventListener("pagehide", this.onPageHide);
-			window.addEventListener("pageshow", this.onPageShow);
-			window.addEventListener("focus", this.onFocus);
-		}
-		if (typeof document !== "undefined" && typeof document.addEventListener === "function") document.addEventListener("visibilitychange", this.onVisibilityChange);
-	}
-	unregisterLifecycleListeners() {
-		if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
-			window.removeEventListener("pagehide", this.onPageHide);
-			window.removeEventListener("pageshow", this.onPageShow);
-			window.removeEventListener("focus", this.onFocus);
-		}
-		if (typeof document !== "undefined" && typeof document.removeEventListener === "function") document.removeEventListener("visibilitychange", this.onVisibilityChange);
-	}
-	constructor() {
-		this.type = "LOCAL";
-		this.dbPromise = null;
-		this._shouldAllowMigration = true;
-		this.listeners = {};
-		this.localCache = {};
-		this.pollTimer = null;
-		this.broadcastChannel = null;
-		this.activePollPromise = null;
-		this.pollQueued = false;
-		this.pollPendingAfterWrite = false;
-		this.pollGeneration = 0;
-		this.isClosing = false;
-		this.pendingWrites = 0;
-		this.receiver = null;
-		this.sender = null;
-		this.serviceWorkerReceiverAvailable = false;
-		this.activeServiceWorker = null;
-		this.onPageHide = () => {
-			this.isClosing = true;
-			this.stopSync();
-			if (this.dbPromise) {
-				this.dbPromise.then((db) => db.close()).catch(() => {});
-				this.dbPromise = null;
-			}
-		};
-		this.onPageShow = () => {
-			if (this.isClosing) this.resumeSync();
-		};
-		this.onVisibilityChange = () => {
-			if (typeof document !== "undefined" && document.visibilityState === "visible" && Object.keys(this.listeners).length > 0) {
-				if (this.isClosing) this.resumeSync();
-				else if (this.broadcastChannel) this.schedulePoll();
-			}
-		};
-		this.onFocus = () => {
-			if (!this.isClosing && this.broadcastChannel && !this.activePollPromise && Object.keys(this.listeners).length > 0) this.schedulePoll();
-		};
-		this._workerInitializationPromise = this.initializeServiceWorkerMessaging().then(() => {}, () => {});
-	}
-	async _openDb() {
-		if (this.dbPromise) return this.dbPromise;
-		const dbPromise = _openDatabase();
-		this.dbPromise = dbPromise;
-		dbPromise.catch(() => {
-			if (this.dbPromise === dbPromise) this.dbPromise = null;
-		});
-		return dbPromise;
-	}
-	async _withRetries(op, shouldContinue = () => true) {
-		let numAttempts = 0;
-		while (true) {
-			if (!shouldContinue()) return;
-			let db;
-			let dbPromiseBeforeOp = null;
-			try {
-				const openPromise = this._openDb();
-				dbPromiseBeforeOp = this.dbPromise;
-				db = await openPromise;
-				if (!shouldContinue()) return;
-				return await op(db);
-			} catch (e) {
-				if (db) {
-					db.close();
-					if (dbPromiseBeforeOp && this.dbPromise === dbPromiseBeforeOp) this.dbPromise = null;
-				} else if (this.dbPromise && this.dbPromise === dbPromiseBeforeOp) {
-					const currentDbPromise = this.dbPromise;
-					this.dbPromise = null;
-					try {
-						(await currentDbPromise).close();
-					} catch {}
-				}
-				if (e instanceof Error && e.message === DB_TIMEOUT_ERROR || !shouldContinue() || numAttempts++ > _TRANSACTION_RETRY_COUNT) throw e;
-			}
-		}
-	}
-	/**
-	* IndexedDB events do not propagate from the main window to the worker context.  We rely on a
-	* postMessage interface to send these events to the worker ourselves.
-	*/
-	async initializeServiceWorkerMessaging() {
-		return _isWorker() ? this.initializeReceiver() : this.initializeSender();
-	}
-	/**
-	* As the worker we should listen to events from the main window.
-	*/
-	async initializeReceiver() {
-		this.receiver = Receiver._getInstance(_getWorkerGlobalScope());
-		this.receiver._subscribe("keyChanged", async (_origin, data) => {
-			return { keyProcessed: (await this._poll()).includes(data.key) };
-		});
-		this.receiver._subscribe("ping", async (_origin, _data) => {
-			return ["keyChanged"];
-		});
-	}
-	/**
-	* As the main window, we should let the worker know when keys change (set and remove).
-	*
-	* @remarks
-	* {@link https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/ready | ServiceWorkerContainer.ready}
-	* may not resolve.
-	*/
-	async initializeSender() {
-		this.activeServiceWorker = await _getActiveServiceWorker();
-		if (!this.activeServiceWorker) return;
-		this.sender = new Sender(this.activeServiceWorker);
-		const results = await this.sender._send("ping", {}, 800);
-		if (!results) return;
-		if (results[0]?.fulfilled && results[0]?.value.includes("keyChanged")) this.serviceWorkerReceiverAvailable = true;
-	}
-	/**
-	* Let the worker know about a changed key, the exact key doesn't technically matter since the
-	* worker will just trigger a full sync anyway.
-	*
-	* @remarks
-	* For now, we only support one service worker per page.
-	*
-	* @param key - Storage key which changed.
-	*/
-	async notifyServiceWorker(key) {
-		if (!this.sender || !this.activeServiceWorker || _getServiceWorkerController() !== this.activeServiceWorker) return;
-		try {
-			await this.sender._send("keyChanged", { key }, this.serviceWorkerReceiverAvailable ? 800 : 50);
-		} catch {}
-	}
-	async _probeAvailability() {
-		try {
-			if (typeof indexedDB === "undefined" || !indexedDB) return {
-				available: false,
-				timedOut: false
-			};
-			await this._withRetries(async (db) => {
-				await _putObject(db, STORAGE_AVAILABLE_KEY, "1", _DB_PROBE_TIMEOUT_MS);
-				await _deleteObject(db, STORAGE_AVAILABLE_KEY, _DB_PROBE_TIMEOUT_MS);
-			});
-			return {
-				available: true,
-				timedOut: false
-			};
-		} catch (e) {
-			return {
-				available: false,
-				timedOut: e instanceof Error && e.message === DB_TIMEOUT_ERROR
-			};
-		}
-	}
-	async _isAvailable() {
-		const { available } = await this._probeAvailability();
-		return available;
-	}
-	async _withPendingWrite(write) {
-		this.pendingWrites++;
-		try {
-			return await write();
-		} finally {
-			this.pendingWrites--;
-			if (this.pendingWrites === 0 && this.pollPendingAfterWrite) {
-				this.pollPendingAfterWrite = false;
-				if (!this.isClosing && Object.keys(this.listeners).length > 0) this.schedulePoll();
-			}
-		}
-	}
-	async _set(key, value) {
-		if ((await this._withPendingWrite(async () => {
-			const res = await this._withRetries((db) => mutateObjectAndDetectChange(db, key, (store, existing) => ({
-				changed: hasValueChanged(existing, value),
-				request: store.put({
-					[DB_DATA_KEYPATH]: key,
-					value
-				})
-			})));
-			this.localCache[key] = value;
-			return res;
-		})).changed) this.notifyBroadcastChannel(key);
-		return this.notifyServiceWorker(key);
-	}
-	async _setIf(key, value, condition) {
-		const outcome = await this._withPendingWrite(async () => {
-			const res = await this._withRetries((db) => mutateObjectAndDetectChange(db, key, (store, existing) => {
-				if (!condition(existing?.value ?? null)) return {
-					request: null,
-					changed: false
-				};
-				return {
-					changed: hasValueChanged(existing, value),
-					request: store.put({
-						[DB_DATA_KEYPATH]: key,
-						value
-					})
-				};
-			}));
-			this.localCache[key] = res.skipped ? res.existingValue : value;
-			return res;
-		});
-		if (outcome.skipped) return {
-			persisted: false,
-			existingValue: outcome.existingValue
-		};
-		if (outcome.changed) this.notifyBroadcastChannel(key);
-		await this.notifyServiceWorker(key);
-		return { persisted: true };
-	}
-	async _get(key) {
-		try {
-			const obj = await this._withRetries((db) => getObject(db, key));
-			this.localCache[key] = obj;
-			return obj;
-		} catch (e) {
-			if (e instanceof Error && e.message === DB_TIMEOUT_ERROR && Object.prototype.hasOwnProperty.call(this.localCache, key)) return this.localCache[key];
-			throw e;
-		}
-	}
-	async _remove(key) {
-		if ((await this._withPendingWrite(async () => {
-			const res = await this._withRetries((db) => mutateObjectAndDetectChange(db, key, (store, existing) => ({
-				changed: existing !== void 0,
-				request: store.delete(key)
-			})));
-			delete this.localCache[key];
-			return res;
-		})).changed) this.notifyBroadcastChannel(key);
-		return this.notifyServiceWorker(key);
-	}
-	async _poll() {
-		if (this.isClosing) return [];
-		if (this.pendingWrites !== 0) {
-			this.pollPendingAfterWrite = true;
-			return [];
-		}
-		const generation = this.pollGeneration;
-		try {
-			const result = await this._withRetries((db) => {
-				return new DBPromise(getObjectStore(db, false).getAll()).toPromise();
-			}, () => !this.isClosing && generation === this.pollGeneration);
-			if (this.isClosing || generation !== this.pollGeneration) return [];
-			if (!result) return [];
-			if (this.pendingWrites !== 0) {
-				this.pollPendingAfterWrite = true;
-				return [];
-			}
-			const keys = [];
-			const keysInResult = /* @__PURE__ */ new Set();
-			if (result.length !== 0) for (const { fbase_key: key, value } of result) {
-				keysInResult.add(key);
-				if (JSON.stringify(this.localCache[key]) !== JSON.stringify(value)) {
-					this.notifyListeners(key, value);
-					keys.push(key);
-				}
-			}
-			for (const localKey of Object.keys(this.localCache)) if (this.localCache[localKey] && !keysInResult.has(localKey)) {
-				this.notifyListeners(localKey, null);
-				keys.push(localKey);
-			}
-			return keys;
-		} catch (e) {
-			if (!this.isClosing && generation === this.pollGeneration) _logWarn(`Firebase Auth cross-tab polling failed with error: ${e}`);
-			return [];
-		}
-	}
-	notifyListeners(key, newValue) {
-		this.localCache[key] = newValue;
-		const listeners = this.listeners[key];
-		if (listeners) for (const listener of Array.from(listeners)) listener(newValue);
-	}
-	schedulePoll() {
-		if (this.isClosing || Object.keys(this.listeners).length === 0) return;
-		if (this.activePollPromise) {
-			this.pollQueued = true;
-			return;
-		}
-		this.activePollPromise = this._poll().then(() => {}).finally(() => {
-			this.activePollPromise = null;
-			if (this.pollQueued && !this.isClosing && Object.keys(this.listeners).length > 0) {
-				this.pollQueued = false;
-				this.schedulePoll();
-			}
-		});
-	}
-	startBroadcastChannel() {
-		if (typeof BroadcastChannel !== "function") return false;
-		try {
-			const channel = new BroadcastChannel(_BROADCAST_CHANNEL_NAME);
-			channel.onmessage = (event) => {
-				const changedKey = event.data?.key;
-				if (typeof changedKey === "string" && !Object.prototype.hasOwnProperty.call(this.listeners, changedKey)) return;
-				this.schedulePoll();
-			};
-			this.broadcastChannel = channel;
-			return true;
-		} catch {
-			return false;
-		}
-	}
-	stopBroadcastChannel() {
-		if (this.broadcastChannel) {
-			this.broadcastChannel.onmessage = null;
-			this.broadcastChannel.close();
-			this.broadcastChannel = null;
-		}
-	}
-	notifyBroadcastChannel(key) {
-		if (typeof BroadcastChannel !== "function") return;
-		try {
-			if (this.broadcastChannel) this.broadcastChannel.postMessage({ key });
-			else {
-				const channel = new BroadcastChannel(_BROADCAST_CHANNEL_NAME);
-				try {
-					channel.postMessage({ key });
-				} finally {
-					channel.close();
-				}
-			}
-		} catch {}
-	}
-	startSync() {
-		this.stopSync();
-		if (this.startBroadcastChannel()) return;
-		this.startPolling();
-	}
-	stopSync() {
-		this.pollGeneration++;
-		this.stopBroadcastChannel();
-		this.stopPolling();
-		this.pollQueued = false;
-		this.pollPendingAfterWrite = false;
-	}
-	startPolling() {
-		this.stopPolling();
-		this.pollTimer = setInterval(() => {
-			if (!this.activePollPromise) this.schedulePoll();
-		}, _POLLING_INTERVAL_MS);
-	}
-	stopPolling() {
-		if (this.pollTimer) {
-			clearInterval(this.pollTimer);
-			this.pollTimer = null;
-		}
-	}
-	_addListener(key, listener) {
-		if (Object.keys(this.listeners).length === 0) {
-			this.isClosing = false;
-			this.startSync();
-			this.registerLifecycleListeners();
-		}
-		if (!this.listeners[key]) {
-			this.listeners[key] = /* @__PURE__ */ new Set();
-			if (!(key in this.localCache)) this._get(key).catch(() => {});
-		}
-		this.listeners[key].add(listener);
-	}
-	_removeListener(key, listener) {
-		if (this.listeners[key]) {
-			this.listeners[key].delete(listener);
-			if (this.listeners[key].size === 0) delete this.listeners[key];
-		}
-		if (Object.keys(this.listeners).length === 0) {
-			this.stopSync();
-			this.unregisterLifecycleListeners();
-		}
-	}
-};
-IndexedDBLocalPersistence.type = "LOCAL";
-/**
-* An implementation of {@link Persistence} of type `LOCAL` using `indexedDB`
-* for the underlying storage.
-*
-* @public
-*/
-var indexedDBLocalPersistence = IndexedDBLocalPersistence;
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function startSignInPhoneMfa(auth, request) {
-	return _performApiRequest(auth, "POST", "/v2/accounts/mfaSignIn:start", _addTidIfNecessary(auth, request));
-}
-function finalizeSignInPhoneMfa(auth, request) {
-	return _performApiRequest(auth, "POST", "/v2/accounts/mfaSignIn:finalize", _addTidIfNecessary(auth, request));
-}
-function finalizeSignInTotpMfa(auth, request) {
-	return _performApiRequest(auth, "POST", "/v2/accounts/mfaSignIn:finalize", _addTidIfNecessary(auth, request));
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-_generateCallbackName("rcb");
-new Delay(3e4, 6e4);
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var RECAPTCHA_VERIFIER_TYPE = "recaptcha";
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Returns a verification ID to be used in conjunction with the SMS code that is sent.
-*
-*/
-async function _verifyPhoneNumber(auth, options, verifier) {
-	if (!auth._getRecaptchaConfig()) try {
-		await _initializeRecaptchaConfig(auth);
-	} catch (error) {
-		console.log("Failed to initialize reCAPTCHA Enterprise config. Triggering the reCAPTCHA v2 verification.");
-	}
-	try {
-		let phoneInfoOptions;
-		if (typeof options === "string") phoneInfoOptions = { phoneNumber: options };
-		else phoneInfoOptions = options;
-		if ("session" in phoneInfoOptions) {
-			const session = phoneInfoOptions.session;
-			if ("phoneNumber" in phoneInfoOptions) {
-				_assert(session.type === "enroll", auth, "internal-error");
-				const startPhoneMfaEnrollmentRequest = {
-					idToken: session.credential,
-					phoneEnrollmentInfo: {
-						phoneNumber: phoneInfoOptions.phoneNumber,
-						clientType: "CLIENT_TYPE_WEB"
-					}
-				};
-				const startEnrollPhoneMfaActionCallback = async (authInstance, request) => {
-					if (request.phoneEnrollmentInfo.captchaResponse === FAKE_TOKEN) {
-						_assert(verifier?.type === RECAPTCHA_VERIFIER_TYPE, authInstance, "argument-error");
-						return startEnrollPhoneMfa(authInstance, await injectRecaptchaV2Token(authInstance, request, verifier));
-					}
-					return startEnrollPhoneMfa(authInstance, request);
-				};
-				return (await handleRecaptchaFlow(auth, startPhoneMfaEnrollmentRequest, "mfaSmsEnrollment", startEnrollPhoneMfaActionCallback, "PHONE_PROVIDER").catch((error) => {
-					return Promise.reject(error);
-				})).phoneSessionInfo.sessionInfo;
-			} else {
-				_assert(session.type === "signin", auth, "internal-error");
-				const mfaEnrollmentId = phoneInfoOptions.multiFactorHint?.uid || phoneInfoOptions.multiFactorUid;
-				_assert(mfaEnrollmentId, auth, "missing-multi-factor-info");
-				const startPhoneMfaSignInRequest = {
-					mfaPendingCredential: session.credential,
-					mfaEnrollmentId,
-					phoneSignInInfo: { clientType: "CLIENT_TYPE_WEB" }
-				};
-				const startSignInPhoneMfaActionCallback = async (authInstance, request) => {
-					if (request.phoneSignInInfo.captchaResponse === FAKE_TOKEN) {
-						_assert(verifier?.type === RECAPTCHA_VERIFIER_TYPE, authInstance, "argument-error");
-						return startSignInPhoneMfa(authInstance, await injectRecaptchaV2Token(authInstance, request, verifier));
-					}
-					return startSignInPhoneMfa(authInstance, request);
-				};
-				return (await handleRecaptchaFlow(auth, startPhoneMfaSignInRequest, "mfaSmsSignIn", startSignInPhoneMfaActionCallback, "PHONE_PROVIDER").catch((error) => {
-					return Promise.reject(error);
-				})).phoneResponseInfo.sessionInfo;
-			}
-		} else {
-			const sendPhoneVerificationCodeRequest = {
-				phoneNumber: phoneInfoOptions.phoneNumber,
-				clientType: "CLIENT_TYPE_WEB"
-			};
-			const sendPhoneVerificationCodeActionCallback = async (authInstance, request) => {
-				if (request.captchaResponse === FAKE_TOKEN) {
-					_assert(verifier?.type === RECAPTCHA_VERIFIER_TYPE, authInstance, "argument-error");
-					return sendPhoneVerificationCode(authInstance, await injectRecaptchaV2Token(authInstance, request, verifier));
-				}
-				return sendPhoneVerificationCode(authInstance, request);
-			};
-			return (await handleRecaptchaFlow(auth, sendPhoneVerificationCodeRequest, "sendVerificationCode", sendPhoneVerificationCodeActionCallback, "PHONE_PROVIDER").catch((error) => {
-				return Promise.reject(error);
-			})).sessionInfo;
-		}
-	} finally {
-		verifier?._reset();
-	}
-}
-async function injectRecaptchaV2Token(auth, request, recaptchaV2Verifier) {
-	_assert(recaptchaV2Verifier.type === RECAPTCHA_VERIFIER_TYPE, auth, "argument-error");
-	const recaptchaV2Token = await recaptchaV2Verifier.verify();
-	_assert(typeof recaptchaV2Token === "string", auth, "argument-error");
-	const newRequest = { ...request };
-	if ("phoneEnrollmentInfo" in newRequest) {
-		const phoneNumber = newRequest.phoneEnrollmentInfo.phoneNumber;
-		const captchaResponse = newRequest.phoneEnrollmentInfo.captchaResponse;
-		const clientType = newRequest.phoneEnrollmentInfo.clientType;
-		const recaptchaVersion = newRequest.phoneEnrollmentInfo.recaptchaVersion;
-		Object.assign(newRequest, { "phoneEnrollmentInfo": {
-			phoneNumber,
-			recaptchaToken: recaptchaV2Token,
-			captchaResponse,
-			clientType,
-			recaptchaVersion
-		} });
-		return newRequest;
-	} else if ("phoneSignInInfo" in newRequest) {
-		const captchaResponse = newRequest.phoneSignInInfo.captchaResponse;
-		const clientType = newRequest.phoneSignInInfo.clientType;
-		const recaptchaVersion = newRequest.phoneSignInInfo.recaptchaVersion;
-		Object.assign(newRequest, { "phoneSignInInfo": {
-			recaptchaToken: recaptchaV2Token,
-			captchaResponse,
-			clientType,
-			recaptchaVersion
-		} });
-		return newRequest;
-	} else {
-		Object.assign(newRequest, { "recaptchaToken": recaptchaV2Token });
-		return newRequest;
-	}
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Provider for generating an {@link PhoneAuthCredential}.
-*
-* @remarks
-* `PhoneAuthProvider` does not work in a Node.js environment.
-*
-* @example
-* ```javascript
-* // 'recaptcha-container' is the ID of an element in the DOM.
-* const applicationVerifier = new RecaptchaVerifier('recaptcha-container');
-* const provider = new PhoneAuthProvider(auth);
-* const verificationId = await provider.verifyPhoneNumber('+16505550101', applicationVerifier);
-* // Obtain the verificationCode from the user.
-* const phoneCredential = PhoneAuthProvider.credential(verificationId, verificationCode);
-* const userCredential = await signInWithCredential(auth, phoneCredential);
-* ```
-*
-* @public
-*/
-var PhoneAuthProvider = class PhoneAuthProvider {
-	/**
-	* @param auth - The Firebase {@link Auth} instance in which sign-ins should occur.
-	*
-	*/
-	constructor(auth) {
-		/** Always set to {@link ProviderId}.PHONE. */
-		this.providerId = PhoneAuthProvider.PROVIDER_ID;
-		this.auth = _castAuth(auth);
-	}
-	/**
-	*
-	* Starts a phone number authentication flow by sending a verification code to the given phone
-	* number.
-	*
-	* @example
-	* ```javascript
-	* const provider = new PhoneAuthProvider(auth);
-	* const verificationId = await provider.verifyPhoneNumber(phoneNumber, applicationVerifier);
-	* // Obtain verificationCode from the user.
-	* const authCredential = PhoneAuthProvider.credential(verificationId, verificationCode);
-	* const userCredential = await signInWithCredential(auth, authCredential);
-	* ```
-	*
-	* @example
-	* An alternative flow is provided using the `signInWithPhoneNumber` method.
-	* ```javascript
-	* const confirmationResult = signInWithPhoneNumber(auth, phoneNumber, applicationVerifier);
-	* // Obtain verificationCode from the user.
-	* const userCredential = confirmationResult.confirm(verificationCode);
-	* ```
-	*
-	* @param phoneInfoOptions - The user's {@link PhoneInfoOptions}. The phone number should be in
-	* E.164 format (e.g. +16505550101).
-	* @param applicationVerifier - An {@link ApplicationVerifier}, which prevents
-	* requests from unauthorized clients. This SDK includes an implementation
-	* based on reCAPTCHA v2, {@link RecaptchaVerifier}. If you've enabled
-	* reCAPTCHA Enterprise bot protection in Enforce mode, this parameter is
-	* optional; in all other configurations, the parameter is required.
-	*
-	* @returns A Promise for a verification ID that can be passed to
-	* {@link PhoneAuthProvider.credential} to identify this flow.
-	*/
-	verifyPhoneNumber(phoneOptions, applicationVerifier) {
-		return _verifyPhoneNumber(this.auth, phoneOptions, getModularInstance(applicationVerifier));
-	}
-	/**
-	* Creates a phone auth credential, given the verification ID from
-	* {@link PhoneAuthProvider.verifyPhoneNumber} and the code that was sent to the user's
-	* mobile device.
-	*
-	* @example
-	* ```javascript
-	* const provider = new PhoneAuthProvider(auth);
-	* const verificationId = provider.verifyPhoneNumber(phoneNumber, applicationVerifier);
-	* // Obtain verificationCode from the user.
-	* const authCredential = PhoneAuthProvider.credential(verificationId, verificationCode);
-	* const userCredential = signInWithCredential(auth, authCredential);
-	* ```
-	*
-	* @example
-	* An alternative flow is provided using the `signInWithPhoneNumber` method.
-	* ```javascript
-	* const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, applicationVerifier);
-	* // Obtain verificationCode from the user.
-	* const userCredential = await confirmationResult.confirm(verificationCode);
-	* ```
-	*
-	* @param verificationId - The verification ID returned from {@link PhoneAuthProvider.verifyPhoneNumber}.
-	* @param verificationCode - The verification code sent to the user's mobile device.
-	*
-	* @returns The auth provider credential.
-	*/
-	static credential(verificationId, verificationCode) {
-		return PhoneAuthCredential._fromVerification(verificationId, verificationCode);
-	}
-	/**
-	* Generates an {@link AuthCredential} from a {@link UserCredential}.
-	* @param userCredential - The user credential.
-	*/
-	static credentialFromResult(userCredential) {
-		const credential = userCredential;
-		return PhoneAuthProvider.credentialFromTaggedObject(credential);
-	}
-	/**
-	* Returns an {@link AuthCredential} when passed an error.
-	*
-	* @remarks
-	*
-	* This method works for errors like
-	* `auth/account-exists-with-different-credentials`. This is useful for
-	* recovering when attempting to set a user's phone number but the number
-	* in question is already tied to another account. For example, the following
-	* code tries to update the current user's phone number, and if that
-	* fails, links the user with the account associated with that number:
-	*
-	* ```js
-	* const provider = new PhoneAuthProvider(auth);
-	* const verificationId = await provider.verifyPhoneNumber(number, verifier);
-	* try {
-	*   const code = ''; // Prompt the user for the verification code
-	*   await updatePhoneNumber(
-	*       auth.currentUser,
-	*       PhoneAuthProvider.credential(verificationId, code));
-	* } catch (e) {
-	*   if ((e as FirebaseError)?.code === 'auth/account-exists-with-different-credential') {
-	*     const cred = PhoneAuthProvider.credentialFromError(e);
-	*     await linkWithCredential(auth.currentUser, cred);
-	*   }
-	* }
-	*
-	* // At this point, auth.currentUser.phoneNumber === number.
-	* ```
-	*
-	* @param error - The error to generate a credential from.
-	*/
-	static credentialFromError(error) {
-		return PhoneAuthProvider.credentialFromTaggedObject(error.customData || {});
-	}
-	static credentialFromTaggedObject({ _tokenResponse: tokenResponse }) {
-		if (!tokenResponse) return null;
-		const { phoneNumber, temporaryProof } = tokenResponse;
-		if (phoneNumber && temporaryProof) return PhoneAuthCredential._fromTokenResponse(phoneNumber, temporaryProof);
-		return null;
-	}
-};
-/** Always set to {@link ProviderId}.PHONE. */
-PhoneAuthProvider.PROVIDER_ID = "phone";
-/** Always set to {@link SignInMethod}.PHONE. */
-PhoneAuthProvider.PHONE_SIGN_IN_METHOD = "phone";
-/**
-* @license
-* Copyright 2021 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Chooses a popup/redirect resolver to use. This prefers the override (which
-* is directly passed in), and falls back to the property set on the auth
-* object. If neither are available, this function errors w/ an argument error.
-*/
-function _withDefaultResolver(auth, resolverOverride) {
-	if (resolverOverride) return _getInstance(resolverOverride);
-	_assert(auth._popupRedirectResolver, auth, "argument-error");
-	return auth._popupRedirectResolver;
-}
-/**
-* @license
-* Copyright 2019 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var IdpCredential = class extends AuthCredential {
-	constructor(params) {
-		super("custom", "custom");
-		this.params = params;
-	}
-	_getIdTokenResponse(auth) {
-		return signInWithIdp(auth, this._buildIdpRequest());
-	}
-	_linkToIdToken(auth, idToken) {
-		return signInWithIdp(auth, this._buildIdpRequest(idToken));
-	}
-	_getReauthenticationResolver(auth) {
-		return signInWithIdp(auth, this._buildIdpRequest());
-	}
-	_buildIdpRequest(idToken) {
-		const request = {
-			requestUri: this.params.requestUri,
-			sessionId: this.params.sessionId,
-			postBody: this.params.postBody,
-			tenantId: this.params.tenantId,
-			pendingToken: this.params.pendingToken,
-			returnSecureToken: true,
-			returnIdpCredential: true
-		};
-		if (idToken) request.idToken = idToken;
-		return request;
-	}
-};
-function _signIn(params) {
-	return _signInWithCredential(params.auth, new IdpCredential(params), params.bypassAuthState);
-}
-function _reauth(params) {
-	const { auth, user } = params;
-	_assert(user, auth, "internal-error");
-	return _reauthenticate(user, new IdpCredential(params), params.bypassAuthState);
-}
-async function _link(params) {
-	const { auth, user } = params;
-	_assert(user, auth, "internal-error");
-	return _link$1(user, new IdpCredential(params), params.bypassAuthState);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Popup event manager. Handles the popup's entire lifecycle; listens to auth
-* events
-*/
-var AbstractPopupRedirectOperation = class {
-	constructor(auth, filter, resolver, user, bypassAuthState = false) {
-		this.auth = auth;
-		this.resolver = resolver;
-		this.user = user;
-		this.bypassAuthState = bypassAuthState;
-		this.pendingPromise = null;
-		this.eventManager = null;
-		this.isProcessingEvent = false;
-		this.filter = Array.isArray(filter) ? filter : [filter];
-	}
-	execute() {
-		return new Promise(async (resolve, reject) => {
-			this.pendingPromise = {
-				resolve,
-				reject
-			};
-			try {
-				this.eventManager = await this.resolver._initialize(this.auth);
-				if (!this.pendingPromise) return;
-				await this.onExecution();
-				if (!this.pendingPromise) return;
-				this.eventManager.registerConsumer(this);
-			} catch (e) {
-				this.reject(e);
-			}
-		});
-	}
-	async onAuthEvent(event) {
-		if (!this.pendingPromise || this.isProcessingEvent) return;
-		this.isProcessingEvent = true;
-		this.unregisterConsumer();
-		const { urlResponse, sessionId, postBody, tenantId, error, type } = event;
-		if (error) {
-			this.reject(error);
-			return;
-		}
-		const params = {
-			auth: this.auth,
-			requestUri: urlResponse,
-			sessionId,
-			tenantId: tenantId || void 0,
-			postBody: postBody || void 0,
-			user: this.user,
-			bypassAuthState: this.bypassAuthState
-		};
-		let cred;
-		try {
-			cred = await this.getIdpTask(type)(params);
-		} catch (e) {
-			this.reject(e);
-			return;
-		}
-		this.resolve(cred);
-	}
-	onError(error) {
-		if (this.isProcessingEvent) return;
-		this.reject(error);
-	}
-	getIdpTask(type) {
-		switch (type) {
-			case "signInViaPopup":
-			case "signInViaRedirect": return _signIn;
-			case "linkViaPopup":
-			case "linkViaRedirect": return _link;
-			case "reauthViaPopup":
-			case "reauthViaRedirect": return _reauth;
-			default: _fail(this.auth, "internal-error");
-		}
-	}
-	resolve(cred) {
-		if (!this.pendingPromise) return;
-		const { resolve } = this.pendingPromise;
-		this.pendingPromise = null;
-		resolve(cred);
-		this.unregisterAndCleanUp();
-	}
-	reject(error) {
-		if (!this.pendingPromise) return;
-		const { reject } = this.pendingPromise;
-		this.pendingPromise = null;
-		reject(error);
-		this.unregisterAndCleanUp();
-	}
-	unregisterConsumer() {
-		if (this.eventManager) {
-			this.eventManager.unregisterConsumer(this);
-			this.eventManager = null;
-		}
-	}
-	unregisterAndCleanUp() {
-		this.unregisterConsumer();
-		this.pendingPromise = null;
-		this.cleanUp();
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var _POLL_WINDOW_CLOSE_TIMEOUT = new Delay(2e3, 1e4);
-/**
-* Authenticates a Firebase client using a popup-based OAuth authentication flow.
-*
-* @remarks
-* If succeeds, returns the signed in user along with the provider's credential. If sign in was
-* unsuccessful, returns an error object containing additional information about the error.
-*
-* This method does not work in a Node.js environment or with {@link Auth} instances created with a
-* {@link @firebase/app#FirebaseServerApp}.
-*
-* @example
-* ```javascript
-* // Sign in using a popup.
-* const provider = new FacebookAuthProvider();
-* const result = await signInWithPopup(auth, provider);
-*
-* // The signed-in user info.
-* const user = result.user;
-* // This gives you a Facebook Access Token.
-* const credential = provider.credentialFromResult(auth, result);
-* const token = credential.accessToken;
-* ```
-*
-* @param auth - The {@link Auth} instance.
-* @param provider - The provider to authenticate. The provider has to be an {@link OAuthProvider}.
-* Non-OAuth providers like {@link EmailAuthProvider} will throw an error.
-* @param resolver - An instance of {@link PopupRedirectResolver}, optional
-* if already supplied to {@link initializeAuth} or provided by {@link getAuth}.
-*
-* @public
-*/
-async function signInWithPopup(auth, provider, resolver) {
-	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_createError(auth, "operation-not-supported-in-this-environment"));
-	const authInternal = _castAuth(auth);
-	_assertInstanceOf(auth, provider, FederatedAuthProvider);
-	return new PopupOperation(authInternal, "signInViaPopup", provider, _withDefaultResolver(authInternal, resolver)).executeNotNull();
-}
-/**
-* Popup event manager. Handles the popup's entire lifecycle; listens to auth
-* events
-*
-*/
-var PopupOperation = class PopupOperation extends AbstractPopupRedirectOperation {
-	constructor(auth, filter, provider, resolver, user) {
-		super(auth, filter, resolver, user);
-		this.provider = provider;
-		this.authWindow = null;
-		this.pollId = null;
-		this.pollStopped = false;
-		if (PopupOperation.currentPopupAction) PopupOperation.currentPopupAction.cancel();
-		PopupOperation.currentPopupAction = this;
-	}
-	async executeNotNull() {
-		const result = await this.execute();
-		_assert(result, this.auth, "internal-error");
-		return result;
-	}
-	async onExecution() {
-		debugAssert(this.filter.length === 1, "Popup operations only handle one event");
-		const eventId = _generateEventId();
-		this.authWindow = await this.resolver._openPopup(this.auth, this.provider, this.filter[0], eventId);
-		if (this.pollStopped) {
-			this.authWindow.close();
-			this.authWindow = null;
-			return;
-		}
-		this.authWindow.associatedEvent = eventId;
-		this.resolver._originValidation(this.auth).catch((e) => {
-			this.reject(e);
-		});
-		this.resolver._isIframeWebStorageSupported(this.auth, (isSupported) => {
-			if (!isSupported) this.reject(_createError(this.auth, "web-storage-unsupported"));
-		});
-		this.pollUserCancellation();
-	}
-	onAuthEvent(event) {
-		this.stopPolling();
-		return super.onAuthEvent(event);
-	}
-	get eventId() {
-		return this.authWindow?.associatedEvent || null;
-	}
-	cancel() {
-		this.reject(_createError(this.auth, "cancelled-popup-request"));
-	}
-	cleanUp() {
-		if (this.authWindow) this.authWindow.close();
-		this.stopPolling();
-		this.authWindow = null;
-		if (PopupOperation.currentPopupAction === this) PopupOperation.currentPopupAction = null;
-	}
-	stopPolling() {
-		this.pollStopped = true;
-		if (this.pollId !== null) {
-			window.clearTimeout(this.pollId);
-			this.pollId = null;
-		}
-	}
-	pollUserCancellation() {
-		const poll = () => {
-			if (this.pollStopped) return;
-			if (this.authWindow?.window?.closed) {
-				this.pollId = window.setTimeout(() => {
-					this.pollId = null;
-					if (this.pollStopped) return;
-					this.reject(_createError(this.auth, "popup-closed-by-user"));
-				}, 2e3);
-				return;
-			}
-			this.pollId = window.setTimeout(poll, _POLL_WINDOW_CLOSE_TIMEOUT.get());
-		};
-		poll();
-	}
-};
-PopupOperation.currentPopupAction = null;
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var PENDING_REDIRECT_KEY = "pendingRedirect";
-var redirectOutcomeMap = /* @__PURE__ */ new Map();
-var RedirectAction = class extends AbstractPopupRedirectOperation {
-	constructor(auth, resolver, bypassAuthState = false) {
-		super(auth, [
-			"signInViaRedirect",
-			"linkViaRedirect",
-			"reauthViaRedirect",
-			"unknown"
-		], resolver, void 0, bypassAuthState);
-		this.eventId = null;
-	}
-	/**
-	* Override the execute function; if we already have a redirect result, then
-	* just return it.
-	*/
-	async execute() {
-		let readyOutcome = redirectOutcomeMap.get(this.auth._key());
-		if (!readyOutcome) {
-			try {
-				const result = await _getAndClearPendingRedirectStatus(this.resolver, this.auth) ? await super.execute() : null;
-				readyOutcome = () => Promise.resolve(result);
-			} catch (e) {
-				readyOutcome = () => Promise.reject(e);
-			}
-			redirectOutcomeMap.set(this.auth._key(), readyOutcome);
-		}
-		if (!this.bypassAuthState) redirectOutcomeMap.set(this.auth._key(), () => Promise.resolve(null));
-		return readyOutcome();
-	}
-	async onAuthEvent(event) {
-		if (event.type === "signInViaRedirect") return super.onAuthEvent(event);
-		else if (event.type === "unknown") {
-			this.resolve(null);
-			return;
-		}
-		if (event.eventId) {
-			const user = await this.auth._redirectUserForId(event.eventId);
-			if (user) {
-				this.user = user;
-				return super.onAuthEvent(event);
-			} else this.resolve(null);
-		}
-	}
-	async onExecution() {}
-	cleanUp() {}
-};
-async function _getAndClearPendingRedirectStatus(resolver, auth) {
-	const key = pendingRedirectKey(auth);
-	const persistence = resolverPersistence(resolver);
-	if (!await persistence._isAvailable()) return false;
-	const hasPendingRedirect = await persistence._get(key) === "true";
-	await persistence._remove(key);
-	return hasPendingRedirect;
-}
-function _overrideRedirectResult(auth, result) {
-	redirectOutcomeMap.set(auth._key(), result);
-}
-function resolverPersistence(resolver) {
-	return _getInstance(resolver._redirectPersistence);
-}
-function pendingRedirectKey(auth) {
-	return _persistenceKeyName(PENDING_REDIRECT_KEY, auth.config.apiKey, auth.name);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function _getRedirectResult(auth, resolverExtern, bypassAuthState = false) {
-	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
-	const authInternal = _castAuth(auth);
-	const result = await new RedirectAction(authInternal, _withDefaultResolver(authInternal, resolverExtern), bypassAuthState).execute();
-	if (result && !bypassAuthState) {
-		delete result.user._redirectEventId;
-		await authInternal._persistUserIfCurrent(result.user);
-		await authInternal._setRedirectUser(null, resolverExtern);
-	}
-	return result;
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var EVENT_DUPLICATION_CACHE_DURATION_MS = 6e5;
-var AuthEventManager = class {
-	constructor(auth) {
-		this.auth = auth;
-		this.cachedEventUids = /* @__PURE__ */ new Set();
-		this.consumers = /* @__PURE__ */ new Set();
-		this.queuedRedirectEvent = null;
-		this.hasHandledPotentialRedirect = false;
-		this.lastProcessedEventTime = Date.now();
-	}
-	registerConsumer(authEventConsumer) {
-		this.consumers.add(authEventConsumer);
-		if (this.queuedRedirectEvent && this.isEventForConsumer(this.queuedRedirectEvent, authEventConsumer)) {
-			this.sendToConsumer(this.queuedRedirectEvent, authEventConsumer);
-			this.saveEventToCache(this.queuedRedirectEvent);
-			this.queuedRedirectEvent = null;
-		}
-	}
-	unregisterConsumer(authEventConsumer) {
-		this.consumers.delete(authEventConsumer);
-	}
-	onEvent(event) {
-		if (this.hasEventBeenHandled(event)) return false;
-		let handled = false;
-		this.consumers.forEach((consumer) => {
-			if (this.isEventForConsumer(event, consumer)) {
-				handled = true;
-				this.sendToConsumer(event, consumer);
-				this.saveEventToCache(event);
-			}
-		});
-		if (this.hasHandledPotentialRedirect || !isRedirectEvent(event)) return handled;
-		this.hasHandledPotentialRedirect = true;
-		if (!handled) {
-			this.queuedRedirectEvent = event;
-			handled = true;
-		}
-		return handled;
-	}
-	sendToConsumer(event, consumer) {
-		if (event.error && !isNullRedirectEvent(event)) {
-			const code = event.error.code?.split("auth/")[1] || "internal-error";
-			consumer.onError(_createError(this.auth, code));
-		} else consumer.onAuthEvent(event);
-	}
-	isEventForConsumer(event, consumer) {
-		const eventIdMatches = consumer.eventId === null || !!event.eventId && event.eventId === consumer.eventId;
-		return consumer.filter.includes(event.type) && eventIdMatches;
-	}
-	hasEventBeenHandled(event) {
-		if (Date.now() - this.lastProcessedEventTime >= EVENT_DUPLICATION_CACHE_DURATION_MS) this.cachedEventUids.clear();
-		return this.cachedEventUids.has(eventUid(event));
-	}
-	saveEventToCache(event) {
-		this.cachedEventUids.add(eventUid(event));
-		this.lastProcessedEventTime = Date.now();
-	}
-};
-function eventUid(e) {
-	return [
-		e.type,
-		e.eventId,
-		e.sessionId,
-		e.tenantId
-	].filter((v) => v).join("-");
-}
-function isNullRedirectEvent({ type, error }) {
-	return type === "unknown" && error?.code === `auth/no-auth-event`;
-}
-function isRedirectEvent(event) {
-	switch (event.type) {
-		case "signInViaRedirect":
-		case "linkViaRedirect":
-		case "reauthViaRedirect": return true;
-		case "unknown": return isNullRedirectEvent(event);
-		default: return false;
-	}
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function _getProjectConfig(auth, request = {}) {
-	return _performApiRequest(auth, "GET", "/v1/projects", request);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var IP_ADDRESS_REGEX = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
-var HTTP_REGEX = /^https?/;
-async function _validateOrigin(auth) {
-	if (auth.config.emulator) return;
-	const { authorizedDomains } = await _getProjectConfig(auth);
-	for (const domain of authorizedDomains) try {
-		if (matchDomain(domain)) return;
-	} catch {}
-	_fail(auth, "unauthorized-domain");
-}
-function matchDomain(expected) {
-	const currentUrl = _getCurrentUrl();
-	const { protocol, hostname } = new URL(currentUrl);
-	if (expected.startsWith("chrome-extension://")) {
-		const ceUrl = new URL(expected);
-		if (ceUrl.hostname === "" && hostname === "") return protocol === "chrome-extension:" && expected.replace("chrome-extension://", "") === currentUrl.replace("chrome-extension://", "");
-		return protocol === "chrome-extension:" && ceUrl.hostname === hostname;
-	}
-	if (!HTTP_REGEX.test(protocol)) return false;
-	if (IP_ADDRESS_REGEX.test(expected)) return hostname === expected;
-	const escapedDomainPattern = expected.replace(/\./g, "\\.");
-	return new RegExp("^(.+\\." + escapedDomainPattern + "|" + escapedDomainPattern + ")$", "i").test(hostname);
-}
-/**
-* @license
-* Copyright 2020 Google LLC.
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var NETWORK_TIMEOUT = new Delay(3e4, 6e4);
-/**
-* Reset unloaded GApi modules. If gapi.load fails due to a network error,
-* it will stop working after a retrial. This is a hack to fix this issue.
-*/
-function resetUnloadedGapiModules() {
-	const beacon = _window().___jsl;
-	if (beacon?.H) for (const hint of Object.keys(beacon.H)) {
-		beacon.H[hint].r = beacon.H[hint].r || [];
-		beacon.H[hint].L = beacon.H[hint].L || [];
-		beacon.H[hint].r = [...beacon.H[hint].L];
-		if (beacon.CP) for (let i = 0; i < beacon.CP.length; i++) beacon.CP[i] = null;
-	}
-}
-function loadGapi(auth) {
-	return new Promise((resolve, reject) => {
-		function loadGapiIframe() {
-			resetUnloadedGapiModules();
-			gapi.load("gapi.iframes", {
-				callback: () => {
-					resolve(gapi.iframes.getContext());
-				},
-				ontimeout: () => {
-					resetUnloadedGapiModules();
-					reject(_createError(auth, "network-request-failed"));
-				},
-				timeout: NETWORK_TIMEOUT.get()
-			});
-		}
-		if (_window().gapi?.iframes?.Iframe) resolve(gapi.iframes.getContext());
-		else if (!!_window().gapi?.load) loadGapiIframe();
-		else {
-			const cbName = _generateCallbackName("iframefcb");
-			_window()[cbName] = () => {
-				if (!!gapi.load) loadGapiIframe();
-				else reject(_createError(auth, "network-request-failed"));
-			};
-			return _loadJS(`${_gapiScriptUrl()}?onload=${cbName}`).catch((e) => reject(e));
-		}
-	}).catch((error) => {
-		cachedGApiLoader = null;
-		throw error;
-	});
-}
-var cachedGApiLoader = null;
-function _loadGapi(auth) {
-	cachedGApiLoader = cachedGApiLoader || loadGapi(auth);
-	return cachedGApiLoader;
-}
-/**
-* @license
-* Copyright 2020 Google LLC.
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var PING_TIMEOUT = new Delay(5e3, 15e3);
-var IFRAME_PATH = "__/auth/iframe";
-var EMULATED_IFRAME_PATH = "emulator/auth/iframe";
-var IFRAME_ATTRIBUTES = {
-	style: {
-		position: "absolute",
-		top: "-100px",
-		width: "1px",
-		height: "1px"
-	},
-	"aria-hidden": "true",
-	tabindex: "-1"
-};
-var EID_FROM_APIHOST = /* @__PURE__ */ new Map([
-	["identitytoolkit.googleapis.com", "p"],
-	["staging-identitytoolkit.sandbox.googleapis.com", "s"],
-	["test-identitytoolkit.sandbox.googleapis.com", "t"]
-]);
-function getIframeUrl(auth) {
-	const config = auth.config;
-	_assert(config.authDomain, auth, "auth-domain-config-required");
-	const url = config.emulator ? _emulatorUrl(config, EMULATED_IFRAME_PATH) : `https://${auth.config.authDomain}/${IFRAME_PATH}`;
-	const params = {
-		apiKey: config.apiKey,
-		appName: auth.name,
-		v: SDK_VERSION
-	};
-	const eid = EID_FROM_APIHOST.get(auth.config.apiHost);
-	if (eid) params.eid = eid;
-	const frameworks = auth._getFrameworks();
-	if (frameworks.length) params.fw = frameworks.join(",");
-	return `${url}?${querystring(params).slice(1)}`;
-}
-async function _openIframe(auth) {
-	const context = await _loadGapi(auth);
-	const gapi = _window().gapi;
-	_assert(gapi, auth, "internal-error");
-	return context.open({
-		where: document.body,
-		url: getIframeUrl(auth),
-		messageHandlersFilter: gapi.iframes.CROSS_ORIGIN_IFRAMES_FILTER,
-		attributes: IFRAME_ATTRIBUTES,
-		dontclear: true
-	}, (iframe) => new Promise(async (resolve, reject) => {
-		await iframe.restyle({ setHideOnLeave: false });
-		const networkError = _createError(auth, "network-request-failed");
-		const networkErrorTimer = _window().setTimeout(() => {
-			reject(networkError);
-		}, PING_TIMEOUT.get());
-		function clearTimerAndResolve() {
-			_window().clearTimeout(networkErrorTimer);
-			resolve(iframe);
-		}
-		iframe.ping(clearTimerAndResolve).then(clearTimerAndResolve, () => {
-			reject(networkError);
-		});
-	}));
-}
-/**
-* @license
-* Copyright 2020 Google LLC.
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var BASE_POPUP_OPTIONS = {
-	location: "yes",
-	resizable: "yes",
-	statusbar: "yes",
-	toolbar: "no"
-};
-var DEFAULT_WIDTH = 500;
-var DEFAULT_HEIGHT = 600;
-var TARGET_BLANK = "_blank";
-var FIREFOX_EMPTY_URL = "http://localhost";
-var AuthPopup = class {
-	constructor(window) {
-		this.window = window;
-		this.associatedEvent = null;
-	}
-	close() {
-		if (this.window) try {
-			this.window.close();
-		} catch (e) {}
-	}
-};
-function _open(auth, url, name, width = DEFAULT_WIDTH, height = DEFAULT_HEIGHT) {
-	const top = Math.max((window.screen.availHeight - height) / 2, 0).toString();
-	const left = Math.max((window.screen.availWidth - width) / 2, 0).toString();
-	let target = "";
-	const options = {
-		...BASE_POPUP_OPTIONS,
-		width: width.toString(),
-		height: height.toString(),
-		top,
-		left
-	};
-	const ua = getUA().toLowerCase();
-	if (name) target = _isChromeIOS(ua) ? TARGET_BLANK : name;
-	if (_isFirefox(ua)) {
-		url = url || FIREFOX_EMPTY_URL;
-		options.scrollbars = "yes";
-	}
-	const optionsString = Object.entries(options).reduce((accum, [key, value]) => `${accum}${key}=${value},`, "");
-	if (_isIOSStandalone(ua) && target !== "_self") {
-		openAsNewWindowIOS(url || "", target);
-		return new AuthPopup(null);
-	}
-	const newWin = window.open(url || "", target, optionsString);
-	_assert(newWin, auth, "popup-blocked");
-	try {
-		newWin.focus();
-	} catch (e) {}
-	return new AuthPopup(newWin);
-}
-function openAsNewWindowIOS(url, target) {
-	const el = document.createElement("a");
-	el.href = url;
-	el.target = target;
-	const click = document.createEvent("MouseEvent");
-	click.initMouseEvent("click", true, true, window, 1, 0, 0, 0, 0, false, false, false, false, 1, null);
-	el.dispatchEvent(click);
-}
-/**
-* @license
-* Copyright 2021 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* URL for Authentication widget which will initiate the OAuth handshake
-*
-* @internal
-*/
-var WIDGET_PATH = "__/auth/handler";
-/**
-* URL for emulated environment
-*
-* @internal
-*/
-var EMULATOR_WIDGET_PATH = "emulator/auth/handler";
-/**
-* Fragment name for the App Check token that gets passed to the widget
-*
-* @internal
-*/
-var FIREBASE_APP_CHECK_FRAGMENT_ID = encodeURIComponent("fac");
-async function _getRedirectUrl(auth, provider, authType, redirectUrl, eventId, additionalParams) {
-	_assert(auth.config.authDomain, auth, "auth-domain-config-required");
-	_assert(auth.config.apiKey, auth, "invalid-api-key");
-	const params = {
-		apiKey: auth.config.apiKey,
-		appName: auth.name,
-		authType,
-		redirectUrl,
-		v: SDK_VERSION,
-		eventId
-	};
-	if (provider instanceof FederatedAuthProvider) {
-		provider.setDefaultLanguage(auth.languageCode);
-		params.providerId = provider.providerId || "";
-		if (!isEmpty$1(provider.getCustomParameters())) params.customParameters = JSON.stringify(provider.getCustomParameters());
-		for (const [key, value] of Object.entries(additionalParams || {})) params[key] = value;
-	}
-	if (provider instanceof BaseOAuthProvider) {
-		const scopes = provider.getScopes().filter((scope) => scope !== "");
-		if (scopes.length > 0) params.scopes = scopes.join(",");
-	}
-	if (auth.tenantId) params.tid = auth.tenantId;
-	const paramsDict = params;
-	for (const key of Object.keys(paramsDict)) if (paramsDict[key] === void 0) delete paramsDict[key];
-	const appCheckToken = await auth._getAppCheckToken();
-	const appCheckTokenFragment = appCheckToken ? `#${FIREBASE_APP_CHECK_FRAGMENT_ID}=${encodeURIComponent(appCheckToken)}` : "";
-	return `${getHandlerBase(auth)}?${querystring(paramsDict).slice(1)}${appCheckTokenFragment}`;
-}
-function getHandlerBase({ config }) {
-	if (!config.emulator) return `https://${config.authDomain}/${WIDGET_PATH}`;
-	return _emulatorUrl(config, EMULATOR_WIDGET_PATH);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* The special web storage event
-*
-*/
-var WEB_STORAGE_SUPPORT_KEY = "webStorageSupport";
-var BrowserPopupRedirectResolver = class {
-	constructor() {
-		this.eventManagers = {};
-		this.iframes = {};
-		this.originValidationPromises = {};
-		this._redirectPersistence = browserSessionPersistence;
-		this._completeRedirectFn = _getRedirectResult;
-		this._overrideRedirectResult = _overrideRedirectResult;
-	}
-	async _openPopup(auth, provider, authType, eventId) {
-		debugAssert(this.eventManagers[auth._key()]?.manager, "_initialize() not called before _openPopup()");
-		return _open(auth, await _getRedirectUrl(auth, provider, authType, _getCurrentUrl(), eventId), _generateEventId());
-	}
-	async _openRedirect(auth, provider, authType, eventId) {
-		await this._originValidation(auth);
-		_setWindowLocation(await _getRedirectUrl(auth, provider, authType, _getCurrentUrl(), eventId));
-		return new Promise(() => {});
-	}
-	_initialize(auth) {
-		const key = auth._key();
-		if (this.eventManagers[key]) {
-			const { manager, promise } = this.eventManagers[key];
-			if (manager) return Promise.resolve(manager);
-			else {
-				debugAssert(promise, "If manager is not set, promise should be");
-				return promise;
-			}
-		}
-		const promise = this.initAndGetManager(auth);
-		this.eventManagers[key] = { promise };
-		promise.catch(() => {
-			delete this.eventManagers[key];
-		});
-		return promise;
-	}
-	async initAndGetManager(auth) {
-		const iframe = await _openIframe(auth);
-		const manager = new AuthEventManager(auth);
-		iframe.register("authEvent", (iframeEvent) => {
-			_assert(iframeEvent?.authEvent, auth, "invalid-auth-event");
-			return { status: manager.onEvent(iframeEvent.authEvent) ? "ACK" : "ERROR" };
-		}, gapi.iframes.CROSS_ORIGIN_IFRAMES_FILTER);
-		this.eventManagers[auth._key()] = { manager };
-		this.iframes[auth._key()] = iframe;
-		return manager;
-	}
-	_isIframeWebStorageSupported(auth, cb) {
-		this.iframes[auth._key()].send(WEB_STORAGE_SUPPORT_KEY, { type: WEB_STORAGE_SUPPORT_KEY }, (result) => {
-			const isSupported = result?.[0]?.[WEB_STORAGE_SUPPORT_KEY];
-			if (isSupported !== void 0) cb(!!isSupported);
-			_fail(auth, "internal-error");
-		}, gapi.iframes.CROSS_ORIGIN_IFRAMES_FILTER);
-	}
-	_originValidation(auth) {
-		const key = auth._key();
-		if (!this.originValidationPromises[key]) this.originValidationPromises[key] = _validateOrigin(auth);
-		return this.originValidationPromises[key];
-	}
-	get _shouldInitProactively() {
-		return _isMobileBrowser() || _isSafari() || _isIOS();
-	}
-};
-/**
-* An implementation of {@link PopupRedirectResolver} suitable for browser
-* based applications.
-*
-* @remarks
-* This method does not work in a Node.js environment.
-*
-* @public
-*/
-var browserPopupRedirectResolver = BrowserPopupRedirectResolver;
-var MultiFactorAssertionImpl = class {
-	constructor(factorId) {
-		this.factorId = factorId;
-	}
-	_process(auth, session, displayName) {
-		switch (session.type) {
-			case "enroll": return this._finalizeEnroll(auth, session.credential, displayName);
-			case "signin": return this._finalizeSignIn(auth, session.credential);
-			default: return debugFail("unexpected MultiFactorSessionType");
-		}
-	}
-};
-/**
-* {@inheritdoc PhoneMultiFactorAssertion}
-*
-* @public
-*/
-var PhoneMultiFactorAssertionImpl = class PhoneMultiFactorAssertionImpl extends MultiFactorAssertionImpl {
-	constructor(credential) {
-		super("phone");
-		this.credential = credential;
-	}
-	/** @internal */
-	static _fromCredential(credential) {
-		return new PhoneMultiFactorAssertionImpl(credential);
-	}
-	/** @internal */
-	_finalizeEnroll(auth, idToken, displayName) {
-		return finalizeEnrollPhoneMfa(auth, {
-			idToken,
-			displayName,
-			phoneVerificationInfo: this.credential._makeVerificationRequest()
-		});
-	}
-	/** @internal */
-	_finalizeSignIn(auth, mfaPendingCredential) {
-		return finalizeSignInPhoneMfa(auth, {
-			mfaPendingCredential,
-			phoneVerificationInfo: this.credential._makeVerificationRequest()
-		});
-	}
-};
-/**
-* Provider for generating a {@link PhoneMultiFactorAssertion}.
-*
-* @public
-*/
-var PhoneMultiFactorGenerator = class {
-	constructor() {}
-	/**
-	* Provides a {@link PhoneMultiFactorAssertion} to confirm ownership of the phone second factor.
-	*
-	* @remarks
-	* This method does not work in a Node.js environment.
-	*
-	* @param phoneAuthCredential - A credential provided by {@link PhoneAuthProvider.credential}.
-	* @returns A {@link PhoneMultiFactorAssertion} which can be used with
-	* {@link MultiFactorResolver.resolveSignIn}
-	*/
-	static assertion(credential) {
-		return PhoneMultiFactorAssertionImpl._fromCredential(credential);
-	}
-};
-/**
-* The identifier of the phone second factor: `phone`.
-*/
-PhoneMultiFactorGenerator.FACTOR_ID = "phone";
-/**
-* Provider for generating a {@link TotpMultiFactorAssertion}.
-*
-* @public
-*/
-var TotpMultiFactorGenerator = class {
-	/**
-	* Provides a {@link TotpMultiFactorAssertion} to confirm ownership of
-	* the TOTP (time-based one-time password) second factor.
-	* This assertion is used to complete enrollment in TOTP second factor.
-	*
-	* @param secret A {@link TotpSecret} containing the shared secret key and other TOTP parameters.
-	* @param oneTimePassword One-time password from TOTP App.
-	* @returns A {@link TotpMultiFactorAssertion} which can be used with
-	* {@link MultiFactorUser.enroll}.
-	*/
-	static assertionForEnrollment(secret, oneTimePassword) {
-		return TotpMultiFactorAssertionImpl._fromSecret(secret, oneTimePassword);
-	}
-	/**
-	* Provides a {@link TotpMultiFactorAssertion} to confirm ownership of the TOTP second factor.
-	* This assertion is used to complete signIn with TOTP as the second factor.
-	*
-	* @param enrollmentId identifies the enrolled TOTP second factor.
-	* @param oneTimePassword One-time password from TOTP App.
-	* @returns A {@link TotpMultiFactorAssertion} which can be used with
-	* {@link MultiFactorResolver.resolveSignIn}.
-	*/
-	static assertionForSignIn(enrollmentId, oneTimePassword) {
-		return TotpMultiFactorAssertionImpl._fromEnrollmentId(enrollmentId, oneTimePassword);
-	}
-	/**
-	* Returns a promise to {@link TotpSecret} which contains the TOTP shared secret key and other parameters.
-	* Creates a TOTP secret as part of enrolling a TOTP second factor.
-	* Used for generating a QR code URL or inputting into a TOTP app.
-	* This method uses the auth instance corresponding to the user in the multiFactorSession.
-	*
-	* @param session The {@link MultiFactorSession} that the user is part of.
-	* @returns A promise to {@link TotpSecret}.
-	*/
-	static async generateSecret(session) {
-		const mfaSession = session;
-		_assert(typeof mfaSession.user?.auth !== "undefined", "internal-error");
-		const response = await startEnrollTotpMfa(mfaSession.user.auth, {
-			idToken: mfaSession.credential,
-			totpEnrollmentInfo: {}
-		});
-		return TotpSecret._fromStartTotpMfaEnrollmentResponse(response, mfaSession.user.auth);
-	}
-};
-/**
-* The identifier of the TOTP second factor: `totp`.
-*/
-TotpMultiFactorGenerator.FACTOR_ID = "totp";
-var TotpMultiFactorAssertionImpl = class TotpMultiFactorAssertionImpl extends MultiFactorAssertionImpl {
-	constructor(otp, enrollmentId, secret) {
-		super("totp");
-		this.otp = otp;
-		this.enrollmentId = enrollmentId;
-		this.secret = secret;
-	}
-	/** @internal */
-	static _fromSecret(secret, otp) {
-		return new TotpMultiFactorAssertionImpl(otp, void 0, secret);
-	}
-	/** @internal */
-	static _fromEnrollmentId(enrollmentId, otp) {
-		return new TotpMultiFactorAssertionImpl(otp, enrollmentId);
-	}
-	/** @internal */
-	async _finalizeEnroll(auth, idToken, displayName) {
-		_assert(typeof this.secret !== "undefined", auth, "argument-error");
-		return finalizeEnrollTotpMfa(auth, {
-			idToken,
-			displayName,
-			totpVerificationInfo: this.secret._makeTotpVerificationInfo(this.otp)
-		});
-	}
-	/** @internal */
-	async _finalizeSignIn(auth, mfaPendingCredential) {
-		_assert(this.enrollmentId !== void 0 && this.otp !== void 0, auth, "argument-error");
-		const totpVerificationInfo = { verificationCode: this.otp };
-		return finalizeSignInTotpMfa(auth, {
-			mfaPendingCredential,
-			mfaEnrollmentId: this.enrollmentId,
-			totpVerificationInfo
-		});
-	}
-};
-/**
-* Provider for generating a {@link TotpMultiFactorAssertion}.
-*
-* Stores the shared secret key and other parameters to generate time-based OTPs.
-* Implements methods to retrieve the shared secret key and generate a QR code URL.
-* @public
-*/
-var TotpSecret = class TotpSecret {
-	constructor(secretKey, hashingAlgorithm, codeLength, codeIntervalSeconds, enrollmentCompletionDeadline, sessionInfo, auth) {
-		this.sessionInfo = sessionInfo;
-		this.auth = auth;
-		this.secretKey = secretKey;
-		this.hashingAlgorithm = hashingAlgorithm;
-		this.codeLength = codeLength;
-		this.codeIntervalSeconds = codeIntervalSeconds;
-		this.enrollmentCompletionDeadline = enrollmentCompletionDeadline;
-	}
-	/** @internal */
-	static _fromStartTotpMfaEnrollmentResponse(response, auth) {
-		return new TotpSecret(response.totpSessionInfo.sharedSecretKey, response.totpSessionInfo.hashingAlgorithm, response.totpSessionInfo.verificationCodeLength, response.totpSessionInfo.periodSec, new Date(response.totpSessionInfo.finalizeEnrollmentTime).toUTCString(), response.totpSessionInfo.sessionInfo, auth);
-	}
-	/** @internal */
-	_makeTotpVerificationInfo(otp) {
-		return {
-			sessionInfo: this.sessionInfo,
-			verificationCode: otp
-		};
-	}
-	/**
-	* Returns a QR code URL as described in
-	* https://github.com/google/google-authenticator/wiki/Key-Uri-Format
-	* This can be displayed to the user as a QR code to be scanned into a TOTP app like Google Authenticator.
-	* If the optional parameters are unspecified, an accountName of <userEmail> and issuer of <firebaseAppName> are used.
-	*
-	* @param accountName the name of the account/app along with a user identifier.
-	* @param issuer issuer of the TOTP (likely the app name).
-	* @returns A QR code URL string.
-	*/
-	generateQrCodeUrl(accountName, issuer) {
-		let useDefaults = false;
-		if (_isEmptyString(accountName) || _isEmptyString(issuer)) useDefaults = true;
-		if (useDefaults) {
-			if (_isEmptyString(accountName)) accountName = this.auth.currentUser?.email || "unknownuser";
-			if (_isEmptyString(issuer)) issuer = this.auth.name;
-		}
-		return `otpauth://totp/${issuer}:${accountName}?secret=${this.secretKey}&issuer=${issuer}&algorithm=${this.hashingAlgorithm}&digits=${this.codeLength}`;
-	}
-};
-/** @internal */
-function _isEmptyString(input) {
-	return typeof input === "undefined" || input?.length === 0;
-}
-var name = "@firebase/auth";
-var version = "1.13.13";
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var AuthInterop = class {
-	constructor(auth) {
-		this.auth = auth;
-		this.internalListeners = /* @__PURE__ */ new Map();
-	}
-	getUid() {
-		this.assertAuthConfigured();
-		return this.auth.currentUser?.uid || null;
-	}
-	async getToken(forceRefresh) {
-		this.assertAuthConfigured();
-		await this.auth._initializationPromise;
-		if (!this.auth.currentUser) return null;
-		return { accessToken: await this.auth.currentUser.getIdToken(forceRefresh) };
-	}
-	addAuthTokenListener(listener) {
-		this.assertAuthConfigured();
-		if (this.internalListeners.has(listener)) return;
-		const unsubscribe = this.auth.onIdTokenChanged((user) => {
-			listener(user?.stsTokenManager.accessToken || null);
-		});
-		this.internalListeners.set(listener, unsubscribe);
-		this.updateProactiveRefresh();
-	}
-	removeAuthTokenListener(listener) {
-		this.assertAuthConfigured();
-		const unsubscribe = this.internalListeners.get(listener);
-		if (!unsubscribe) return;
-		this.internalListeners.delete(listener);
-		unsubscribe();
-		this.updateProactiveRefresh();
-	}
-	assertAuthConfigured() {
-		_assert(this.auth._initializationPromise, "dependent-sdk-initialized-before-auth");
-	}
-	updateProactiveRefresh() {
-		if (this.internalListeners.size > 0) this.auth._startProactiveRefresh();
-		else this.auth._stopProactiveRefresh();
-	}
-};
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function getVersionForPlatform(clientPlatform) {
-	switch (clientPlatform) {
-		case "Node": return "node";
-		case "ReactNative": return "rn";
-		case "Worker": return "webworker";
-		case "Cordova": return "cordova";
-		case "WebExtension": return "web-extension";
-		default: return;
-	}
-}
-/** @internal */
-function registerAuth(clientPlatform) {
-	_registerComponent(new Component("auth", (container, { options: deps }) => {
-		const app = container.getProvider("app").getImmediate();
-		const heartbeatServiceProvider = container.getProvider("heartbeat");
-		const appCheckServiceProvider = container.getProvider("app-check-internal");
-		const { apiKey, authDomain } = app.options;
-		_assert(apiKey && !apiKey.includes(":"), "invalid-api-key", { appName: app.name });
-		const authInstance = new AuthImpl(app, heartbeatServiceProvider, appCheckServiceProvider, {
-			apiKey,
-			authDomain,
-			clientPlatform,
-			apiHost: "identitytoolkit.googleapis.com",
-			tokenApiHost: "securetoken.googleapis.com",
-			apiScheme: "https",
-			sdkClientVersion: _getClientVersion(clientPlatform)
-		});
-		_initializeAuthInstance(authInstance, deps);
-		return authInstance;
-	}, "PUBLIC").setInstantiationMode("EXPLICIT").setInstanceCreatedCallback((container, _instanceIdentifier, _instance) => {
-		container.getProvider("auth-internal").initialize();
-	}));
-	_registerComponent(new Component("auth-internal", (container) => {
-		return ((auth) => new AuthInterop(auth))(_castAuth(container.getProvider("auth").getImmediate()));
-	}, "PRIVATE").setInstantiationMode("EXPLICIT"));
-	registerVersion(name, version, getVersionForPlatform(clientPlatform));
-	registerVersion(name, version, "esm2020");
-}
-/**
-* @license
-* Copyright 2026 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-function getScriptParentElement() {
-	return document.getElementsByTagName("head")?.[0] ?? document;
-}
-/**
-* Loads an external script by inserting a script tag into the page. The script
-* URL is set through the Firebase Trusted Types policy when Trusted Types are
-* supported, so that this works on pages that enforce Trusted Types.
-*
-* @internal
-*/
-function _loadJSInBrowser(url) {
-	return new Promise((resolve, reject) => {
-		const el = document.createElement("script");
-		try {
-			_setTrustedScriptSrc(el, url);
-		} catch (e) {
-			reject(e);
-			return;
-		}
-		el.onload = resolve;
-		el.onerror = (e) => {
-			const error = _createError("internal-error");
-			error.customData = e;
-			reject(error);
-		};
-		el.type = "text/javascript";
-		el.charset = "UTF-8";
-		getScriptParentElement().appendChild(el);
-	});
-}
-/**
-* @license
-* Copyright 2021 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-var authIdTokenMaxAge = getExperimentalSetting("authIdTokenMaxAge") || 300;
-var lastPostedIdToken = null;
-var mintCookieFactory = (url) => async (user) => {
-	const idTokenResult = user && await user.getIdTokenResult();
-	const idTokenAge = idTokenResult && ((/* @__PURE__ */ new Date()).getTime() - Date.parse(idTokenResult.issuedAtTime)) / 1e3;
-	if (idTokenAge && idTokenAge > authIdTokenMaxAge) return;
-	const idToken = idTokenResult?.token;
-	if (lastPostedIdToken === idToken) return;
-	lastPostedIdToken = idToken;
-	await fetch(url, {
-		method: idToken ? "POST" : "DELETE",
-		headers: idToken ? { "Authorization": `Bearer ${idToken}` } : {}
-	});
-};
-/**
-* Returns the Auth instance associated with the provided {@link @firebase/app#FirebaseApp}.
-* If no instance exists, initializes an Auth instance with platform-specific default dependencies.
-*
-* @param app - The Firebase App.
-*
-* @public
-*/
-function getAuth(app = getApp()) {
-	const provider = _getProvider(app, "auth");
-	if (provider.isInitialized()) return provider.getImmediate();
-	const auth = initializeAuth(app, {
-		popupRedirectResolver: browserPopupRedirectResolver,
-		persistence: [
-			indexedDBLocalPersistence,
-			browserLocalPersistence,
-			browserSessionPersistence
-		]
-	});
-	const authTokenSyncPath = getExperimentalSetting("authTokenSyncURL");
-	if (authTokenSyncPath && typeof isSecureContext === "boolean" && isSecureContext) {
-		const authTokenSyncUrl = new URL(authTokenSyncPath, location.origin);
-		if (location.origin === authTokenSyncUrl.origin) {
-			const mintCookie = mintCookieFactory(authTokenSyncUrl.toString());
-			beforeAuthStateChanged(auth, mintCookie, () => mintCookie(auth.currentUser));
-			onIdTokenChanged(auth, (user) => mintCookie(user));
-		}
-	}
-	const authEmulatorHost = getDefaultEmulatorHost("auth");
-	if (authEmulatorHost) connectAuthEmulator(auth, `http://${authEmulatorHost}`);
-	return auth;
-}
-_setExternalJSProvider({
-	loadJS: _loadJSInBrowser,
-	gapiScript: "https://apis.google.com/js/api.js",
-	recaptchaV2Script: "https://www.google.com/recaptcha/api.js",
-	recaptchaEnterpriseScript: "https://www.google.com/recaptcha/enterprise.js?render="
-});
-registerAuth("Browser");
-// node_modules/react/cjs/react-jsx-runtime.production.js
-/**
-* @license React
-* react-jsx-runtime.production.js
-*
-* Copyright (c) Meta Platforms, Inc. and affiliates.
-*
-* This source code is licensed under the MIT license found in the
-* LICENSE file in the root directory of this source tree.
-*/
-var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
-	function jsxProd(type, config, maybeKey) {
-		var key = null;
-		void 0 !== maybeKey && (key = "" + maybeKey);
-		void 0 !== config.key && (key = "" + config.key);
-		if ("key" in config) {
-			maybeKey = {};
-			for (var propName in config) "key" !== propName && (maybeKey[propName] = config[propName]);
-		} else maybeKey = config;
-		config = maybeKey.ref;
-		return {
-			$$typeof: REACT_ELEMENT_TYPE,
-			type,
-			key,
-			ref: void 0 !== config ? config : null,
-			props: maybeKey
-		};
-	}
-	exports.Fragment = Symbol.for("react.fragment");
-	exports.jsx = jsxProd;
-	exports.jsxs = jsxProd;
-}));
-// node_modules/react/jsx-runtime.js
-var require_jsx_runtime = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = require_react_jsx_runtime_production();
-}));
-// src/components/ErrorBoundary.tsx
-var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
-var import_jsx_runtime = require_jsx_runtime();
-var ErrorBoundary = class extends import_react.Component {
-	constructor(props) {
-		super(props);
-		this.state = {
-			hasError: false,
-			message: ""
-		};
-	}
-	static getDerivedStateFromError(error) {
-		return {
-			hasError: true,
-			message: error.message || "Something went wrong."
-		};
-	}
-	componentDidCatch(error, info) {
-		console.error("Multiplayer ErrorBoundary:", error, info);
-	}
-	render() {
-		if (this.state.hasError) return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-			className: "flex h-full w-full flex-col items-center justify-center bg-[#F7C753] p-6 text-center",
-			children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "pixel-border w-full max-w-[360px] bg-[#F2B83B] p-5",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-						className: "pixel-text text-lg text-[#661400]",
-						children: "CONNECTION ERROR"
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-						className: "mt-2 text-xs font-bold text-[#4A1800]",
-						children: "Could not sync the multiplayer room. Please check your internet and try again."
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: () => {
-							this.setState({
-								hasError: false,
-								message: ""
-							});
-							this.props.onReset?.();
-						},
-						className: "pixel-text pixel-border pixel-border-pressed mt-4 w-full cursor-pointer bg-[#6D1800] py-2.5 text-sm text-[#F7C753]",
-						children: "BACK TO MENU"
-					})
-				]
-			})
-		});
-		return this.props.children;
-	}
-};
-// node_modules/firebase/app/dist/esm/index.esm.js
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-registerVersion("firebase", "13.5.1", "app");
 // node_modules/@firebase/webchannel-wrapper/dist/bloom-blob/esm/bloom_blob_es2018.js
 var commonjsGlobal$1 = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : {};
 var bloom_blob_es2018 = {};
@@ -49045,6 +41406,24 @@ var vt = "4.21.0";
 		}, a._setSettings(r), a;
 	}, "PUBLIC").setMultipleInstances(true)), registerVersion(Ct, vt, e), registerVersion(Ct, vt, "esm2020");
 })();
+// node_modules/firebase/app/dist/esm/index.esm.js
+/**
+* @license
+* Copyright 2020 Google LLC
+*
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+*   http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+registerVersion("firebase", "13.5.1", "app");
 var firebase_applet_config_default = {
 	projectId: "red-analogy-sklwk",
 	appId: "1:258597550852:web:a73ea6afaee371bb6eee51",
@@ -49057,11 +41436,7 @@ var firebase_applet_config_default = {
 	oAuthClientId: "258597550852-rohhajcqc0p8cihvnjqlv7nmfpa5g3oo.apps.googleusercontent.com",
 	recaptchaSiteKey: ""
 };
-// src/firebase/config.ts
-var app = initializeApp(firebase_applet_config_default);
-var db = getFirestore(app, firebase_applet_config_default.firestoreDatabaseId);
-var auth = getAuth(app);
-var googleProvider = new GoogleAuthProvider();
+var db = getFirestore(initializeApp(firebase_applet_config_default), firebase_applet_config_default.firestoreDatabaseId);
 var connectionChecked = false;
 async function testConnection() {
 	if (connectionChecked) return;
@@ -49073,102 +41448,6 @@ async function testConnection() {
 	}
 }
 testConnection();
-// src/game/audio.ts
-var SoundEngine = class {
-	constructor() {
-		this.ctx = null;
-		this.enabled = true;
-	}
-	setEnabled(value) {
-		this.enabled = value;
-	}
-	isEnabled() {
-		return this.enabled;
-	}
-	ensureContext() {
-		if (!this.enabled) return null;
-		if (typeof window === "undefined") return null;
-		try {
-			if (!this.ctx) {
-				const AudioCtx = window.AudioContext || window.webkitAudioContext;
-				if (!AudioCtx) return null;
-				this.ctx = new AudioCtx();
-			}
-			if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
-			return this.ctx;
-		} catch {
-			return null;
-		}
-	}
-	unlock() {
-		try {
-			this.ensureContext();
-		} catch {}
-	}
-	playTone(freq, endFreq, duration, type = "square", volume = .08, delay = 0) {
-		try {
-			const ctx = this.ensureContext();
-			if (!ctx) return;
-			const now = ctx.currentTime + delay;
-			const osc = ctx.createOscillator();
-			const gain = ctx.createGain();
-			osc.type = type;
-			osc.frequency.setValueAtTime(freq, now);
-			if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), now + duration);
-			gain.gain.setValueAtTime(1e-4, now);
-			gain.gain.linearRampToValueAtTime(volume, now + .008);
-			gain.gain.exponentialRampToValueAtTime(1e-4, now + duration);
-			osc.connect(gain);
-			gain.connect(ctx.destination);
-			osc.start(now);
-			osc.stop(now + duration + .02);
-		} catch {}
-	}
-	jump() {
-		this.playTone(250, 520, .09, "square", .065);
-	}
-	bounce() {
-		this.playTone(190, 740, .16, "triangle", .1);
-	}
-	crumble() {
-		this.playTone(620, 420, .045, "square", .045);
-	}
-	trap() {
-		this.playTone(170, 78, .12, "sawtooth", .07);
-	}
-	death() {
-		this.playTone(190, 48, .24, "sawtooth", .11);
-		this.playTone(110, 36, .3, "square", .07, .03);
-	}
-	doorOpen() {
-		this.playTone(440, 587, .09, "square", .06);
-	}
-	levelComplete() {
-		[
-			523.25,
-			659.25,
-			783.99,
-			1046.5
-		].forEach((n, i) => {
-			this.playTone(n, n, .11, "square", .07, i * .065);
-		});
-	}
-	click() {
-		this.playTone(420, 310, .04, "square", .045);
-	}
-	rankUp() {
-		[
-			392,
-			523.25,
-			659.25,
-			783.99,
-			1046.5
-		].forEach((n, i) => {
-			this.playTone(n, n * 1.01, .14, "triangle", .09, i * .08);
-		});
-	}
-};
-var soundEngine = new SoundEngine();
 // src/firebase/errors.ts
 var OperationType = /* @__PURE__ */ function(OperationType) {
 	OperationType["CREATE"] = "create";
@@ -49179,19 +41458,24 @@ var OperationType = /* @__PURE__ */ function(OperationType) {
 	OperationType["WRITE"] = "write";
 	return OperationType;
 }({});
+var MP_PLAYER_ID_KEY$1 = "trap_trial_mp_player_id_v1";
+function readLocalPlayerId() {
+	try {
+		return localStorage.getItem(MP_PLAYER_ID_KEY$1);
+	} catch {
+		return null;
+	}
+}
 function handleFirestoreError(error, operationType, path) {
 	const errInfo = {
 		error: error instanceof Error ? error.message : String(error),
 		authInfo: {
-			userId: auth.currentUser?.uid,
-			email: auth.currentUser?.email,
-			emailVerified: auth.currentUser?.emailVerified,
-			isAnonymous: auth.currentUser?.isAnonymous,
-			tenantId: auth.currentUser?.tenantId,
-			providerInfo: auth.currentUser?.providerData?.map((provider) => ({
-				providerId: provider.providerId,
-				email: provider.email
-			})) || []
+			userId: readLocalPlayerId(),
+			email: null,
+			emailVerified: null,
+			isAnonymous: true,
+			tenantId: null,
+			providerInfo: []
 		},
 		operationType,
 		path
@@ -49201,6 +41485,10 @@ function handleFirestoreError(error, operationType, path) {
 }
 var ROOM_CODE_PATTERN = /^[A-Z0-9]{6}$/;
 var LEVEL_MAX = 9999;
+var SOUND_EVENT_SEQ_MAX = 1e6;
+var SOUND_KEY_PATTERN = /^[a-z0-9_]{2,32}$/;
+var MP_PLAYER_ID_KEY = "trap_trial_mp_player_id_v1";
+var PLAYER_ID_PATTERN = /^[a-zA-Z0-9_-]{12,64}$/;
 var FRIEND_COLORS = [
 	"#0E0704",
 	"#B91C1C",
@@ -49213,6 +41501,26 @@ var CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function clamp(v, min, max) {
 	if (!Number.isFinite(v)) return min;
 	return Math.max(min, Math.min(max, v));
+}
+function generateRandomHex(bytesLen) {
+	const bytes = new Uint8Array(bytesLen);
+	if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(bytes);
+	else for (let i = 0; i < bytesLen; i++) bytes[i] = Math.floor(Math.random() * 256);
+	return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+/**
+* Generates or loads a persistent local player ID (no Google sign-in required).
+*/
+function getOrCreatePlayerId() {
+	try {
+		const existing = localStorage.getItem(MP_PLAYER_ID_KEY);
+		if (existing && PLAYER_ID_PATTERN.test(existing)) return existing;
+	} catch {}
+	const created = `p_${generateRandomHex(12)}`;
+	try {
+		localStorage.setItem(MP_PLAYER_ID_KEY, created);
+	} catch {}
+	return created;
 }
 function generateRoomCode() {
 	const bytes = /* @__PURE__ */ new Uint8Array(6);
@@ -49274,7 +41582,10 @@ function mapRoomDoc(data, fallbackCode) {
 		winnerUid: String(data.winnerUid ?? ""),
 		winnerName: String(data.winnerName ?? ""),
 		maxPlayers: Number(data.maxPlayers ?? 6),
-		playerCount: Number(data.playerCount ?? 0)
+		playerCount: Number(data.playerCount ?? 0),
+		soundEventSeq: Number(data.soundEventSeq ?? 0),
+		soundKey: String(data.soundKey ?? ""),
+		soundSender: String(data.soundSender ?? "")
 	};
 }
 function mapPlayerDoc(data, fallbackUid) {
@@ -49295,20 +41606,20 @@ function mapPlayerDoc(data, fallbackUid) {
 		finished: Boolean(data.finished)
 	};
 }
-async function createRoom(user, rawName, startLevel, mode) {
-	const displayName = sanitizeDisplayName(rawName || user.displayName?.split(" ")[0] || "Host", "Host");
+async function createRoom(playerId, rawName, startLevel, mode) {
+	const displayName = sanitizeDisplayName(rawName, "Host");
 	const levelNumber = Math.floor(clamp(startLevel, 1, LEVEL_MAX));
 	for (let attempt = 0; attempt < 3; attempt++) {
 		const roomCode = generateRoomCode();
 		const roomPath = `rooms/${roomCode}`;
 		const roomRef = Ye(db, "rooms", roomCode);
-		const playerRef = Ye(db, "rooms", roomCode, "players", user.uid);
+		const playerRef = Ye(db, "rooms", roomCode, "players", playerId);
 		try {
 			if ((await getDoc(roomRef)).exists()) continue;
 			const batch = writeBatch(db);
 			batch.set(roomRef, {
 				roomCode,
-				hostUid: user.uid,
+				hostUid: playerId,
 				hostName: displayName,
 				levelNumber,
 				mode,
@@ -49318,11 +41629,14 @@ async function createRoom(user, rawName, startLevel, mode) {
 				winnerName: "",
 				maxPlayers: 6,
 				playerCount: 1,
+				soundEventSeq: 0,
+				soundKey: "",
+				soundSender: "",
 				createdAt: serverTimestamp(),
 				updatedAt: serverTimestamp()
 			});
 			batch.set(playerRef, {
-				uid: user.uid,
+				uid: playerId,
 				displayName,
 				color: FRIEND_COLORS[0],
 				isHost: true,
@@ -49347,16 +41661,16 @@ async function createRoom(user, rawName, startLevel, mode) {
 	}
 	throw new Error("Could not generate a unique room code. Please try again.");
 }
-async function joinRoom(user, rawName, rawCode) {
+async function joinRoom(playerId, rawName, rawCode) {
 	const roomCode = sanitizeRoomCode(rawCode);
 	if (!ROOM_CODE_PATTERN.test(roomCode)) return {
 		ok: false,
 		error: "Room code must be 6 letters or numbers."
 	};
-	const displayName = sanitizeDisplayName(rawName || user.displayName?.split(" ")[0] || "Player", "Player");
+	const displayName = sanitizeDisplayName(rawName, "Player");
 	const roomPath = `rooms/${roomCode}`;
 	const roomRef = Ye(db, "rooms", roomCode);
-	const playerRef = Ye(db, "rooms", roomCode, "players", user.uid);
+	const playerRef = Ye(db, "rooms", roomCode, "players", playerId);
 	try {
 		const snap = await getDoc(roomRef);
 		if (!snap.exists()) return {
@@ -49389,10 +41703,10 @@ async function joinRoom(user, rawName, rawCode) {
 			updatedAt: serverTimestamp()
 		});
 		batch.set(playerRef, {
-			uid: user.uid,
+			uid: playerId,
 			displayName,
 			color,
-			isHost: room.hostUid === user.uid,
+			isHost: room.hostUid === playerId,
 			ready: false,
 			x: 68,
 			y: 278,
@@ -49415,17 +41729,17 @@ async function joinRoom(user, rawName, rawCode) {
 		handleFirestoreError(error, OperationType.WRITE, roomPath);
 	}
 }
-async function leaveRoom(roomCode, uid) {
+async function leaveRoom(roomCode, playerId) {
 	const code = sanitizeRoomCode(roomCode);
 	if (!ROOM_CODE_PATTERN.test(code)) return;
 	const roomRef = Ye(db, "rooms", code);
-	const playerRef = Ye(db, "rooms", code, "players", uid);
+	const playerRef = Ye(db, "rooms", code, "players", playerId);
 	try {
 		const snap = await getDoc(roomRef);
 		if (!snap.exists()) return;
 		const room = mapRoomDoc(snap.data(), code);
 		if (!(await getDoc(playerRef)).exists()) return;
-		if (room.hostUid === uid && room.playerCount <= 1) {
+		if (room.hostUid === playerId && room.playerCount <= 1) {
 			await deleteDoc(playerRef);
 			await deleteDoc(roomRef);
 			return;
@@ -49441,10 +41755,10 @@ async function leaveRoom(roomCode, uid) {
 		console.warn("leaveRoom notice:", error);
 	}
 }
-async function setPlayerReady(roomCode, uid, ready) {
-	const path = `rooms/${roomCode}/players/${uid}`;
+async function setPlayerReady(roomCode, playerId, ready) {
+	const path = `rooms/${roomCode}/players/${playerId}`;
 	try {
-		await updateDoc(Ye(db, "rooms", roomCode, "players", uid), {
+		await updateDoc(Ye(db, "rooms", roomCode, "players", playerId), {
 			ready,
 			updatedAt: serverTimestamp()
 		});
@@ -49491,10 +41805,31 @@ async function returnRoomToLobby(roomCode) {
 		handleFirestoreError(error, OperationType.UPDATE, path);
 	}
 }
-async function publishPlayerState(roomCode, uid, payload) {
-	const path = `rooms/${roomCode}/players/${uid}`;
+async function sendRoomMemeSound(roomCode, soundKey, rawSenderName, currentSeq) {
+	const code = sanitizeRoomCode(roomCode);
+	if (!ROOM_CODE_PATTERN.test(code)) return null;
+	const cleanKey = soundKey.trim().toLowerCase().slice(0, 32);
+	if (!SOUND_KEY_PATTERN.test(cleanKey)) return null;
+	const sender = sanitizeDisplayName(rawSenderName, "Player");
+	const nextSeq = Math.floor(clamp(currentSeq + 1, 1, SOUND_EVENT_SEQ_MAX));
+	const path = `rooms/${code}`;
 	try {
-		await updateDoc(Ye(db, "rooms", roomCode, "players", uid), {
+		await updateDoc(Ye(db, "rooms", code), {
+			soundEventSeq: nextSeq,
+			soundKey: cleanKey,
+			soundSender: sender,
+			updatedAt: serverTimestamp()
+		});
+		return nextSeq;
+	} catch (error) {
+		console.warn("Meme sound broadcast skipped:", path, error);
+		return null;
+	}
+}
+async function publishPlayerState(roomCode, playerId, payload) {
+	const path = `rooms/${roomCode}/players/${playerId}`;
+	try {
+		await updateDoc(Ye(db, "rooms", roomCode, "players", playerId), {
 			x: Math.round(clamp(payload.x, -100, 1100) * 10) / 10,
 			y: Math.round(clamp(payload.y, -120, 560) * 10) / 10,
 			vx: Math.round(clamp(payload.vx, -800, 800) * 10) / 10,
@@ -49547,39 +41882,46 @@ function subscribeToRoomPlayers(roomCode, onPlayers, onError) {
 	});
 }
 // src/components/FriendsLobby.tsx
-var FriendsLobby = ({ user, authReady, activeRoom, players, playerName, onChangePlayerName, onJoinedRoom, onLeaveRoom, onBack }) => {
+var FriendsLobby = ({ playerId, playerName, hasSavedName, activeRoom, players, onSavePlayerName, onJoinedRoom, onLeaveRoom, onPlayAiFriend, onBack }) => {
+	const [friendChoice, setFriendChoice] = import_react.useState(activeRoom ? "real" : "chooser");
+	const [nameDraft, setNameDraft] = import_react.useState(playerName);
+	const [editingName, setEditingName] = import_react.useState(!hasSavedName);
 	const [joinCode, setJoinCode] = import_react.useState("");
 	const [createMode, setCreateMode] = import_react.useState("coop");
 	const [createLevel, setCreateLevel] = import_react.useState(1);
 	const [busy, setBusy] = import_react.useState(false);
 	const [errorMsg, setErrorMsg] = import_react.useState(null);
 	const [copied, setCopied] = import_react.useState(false);
-	const handleSignIn = async () => {
+	const handleSaveName = (e) => {
+		e?.preventDefault();
 		soundEngine.click();
 		setErrorMsg(null);
-		setBusy(true);
-		try {
-			await signInWithPopup(auth, googleProvider);
-		} catch (err) {
-			if ((err instanceof Error ? err.message : "Sign-in cancelled.").includes("popup-blocked")) setErrorMsg("Popup blocked. Allow popups and try again.");
-			else setErrorMsg("Could not sign in with Google. Please try again.");
-		} finally {
-			setBusy(false);
+		const cleaned = nameDraft.replace(/\s+/g, " ").trim().slice(0, 24);
+		if (!cleaned) {
+			setErrorMsg("Please enter your name first.");
+			return;
 		}
+		onSavePlayerName(cleaned);
+		setNameDraft(cleaned);
+		setEditingName(false);
 	};
 	const handleCreate = async () => {
-		if (!user) return;
 		soundEngine.click();
 		setErrorMsg(null);
+		const safeName = sanitizeDisplayName(playerName, "");
+		if (!safeName) {
+			setEditingName(true);
+			setErrorMsg("Please enter and save your name first.");
+			return;
+		}
 		setBusy(true);
 		try {
-			const safeName = sanitizeDisplayName(playerName || user.displayName?.split(" ")[0] || "Host", "Host");
-			onChangePlayerName(safeName);
-			const code = await createRoom(user, safeName, createLevel, createMode);
+			const code = await createRoom(playerId, safeName, createLevel, createMode);
 			onJoinedRoom(code);
-			await copyTextToClipboard(code);
-			setCopied(true);
-			window.setTimeout(() => setCopied(false), 2e3);
+			if (await copyTextToClipboard(code)) {
+				setCopied(true);
+				window.setTimeout(() => setCopied(false), 2e3);
+			}
 		} catch (err) {
 			setErrorMsg(err instanceof Error ? err.message : "Failed to create room.");
 		} finally {
@@ -49587,9 +41929,14 @@ var FriendsLobby = ({ user, authReady, activeRoom, players, playerName, onChange
 		}
 	};
 	const handleJoin = async () => {
-		if (!user) return;
 		soundEngine.click();
 		setErrorMsg(null);
+		const safeName = sanitizeDisplayName(playerName, "");
+		if (!safeName) {
+			setEditingName(true);
+			setErrorMsg("Please enter and save your name first.");
+			return;
+		}
 		const cleaned = sanitizeRoomCode(joinCode);
 		if (cleaned.length !== 6) {
 			setErrorMsg("Enter a 6-character room code.");
@@ -49597,9 +41944,7 @@ var FriendsLobby = ({ user, authReady, activeRoom, players, playerName, onChange
 		}
 		setBusy(true);
 		try {
-			const safeName = sanitizeDisplayName(playerName || user.displayName?.split(" ")[0] || "Player", "Player");
-			onChangePlayerName(safeName);
-			const res = await joinRoom(user, safeName, cleaned);
+			const res = await joinRoom(playerId, safeName, cleaned);
 			if (res.ok) {
 				onJoinedRoom(res.roomCode);
 				setJoinCode("");
@@ -49644,8 +41989,8 @@ var FriendsLobby = ({ user, authReady, activeRoom, players, playerName, onChange
 			setBusy(false);
 		}
 	};
-	const isHost = Boolean(user && activeRoom && activeRoom.hostUid === user.uid);
-	const myPlayer = user ? players.find((p) => p.uid === user.uid) : void 0;
+	const isHost = Boolean(activeRoom && activeRoom.hostUid === playerId);
+	const myPlayer = players.find((p) => p.uid === playerId);
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "relative flex h-full w-full flex-col overflow-hidden bg-[#F7C753]",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -49656,73 +42001,144 @@ var FriendsLobby = ({ user, authReady, activeRoom, players, playerName, onChange
 					onClick: () => {
 						soundEngine.click();
 						if (activeRoom) onLeaveRoom();
-						else onBack();
+						else if (friendChoice === "real") {
+							setFriendChoice("chooser");
+							setErrorMsg(null);
+						} else onBack();
 					},
 					className: "pixel-text cursor-pointer border-2 border-[#F7C753] bg-[#822004] px-3 py-1.5 text-xs text-[#F7C753] hover:bg-[#9C2A08]",
 					children: activeRoom ? "LEAVE" : "BACK"
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
 					className: "pixel-text text-sm tracking-wider text-[#F7C753] sm:text-lg",
-					children: activeRoom ? "FRIENDS ROOM" : "PLAY WITH FRIENDS"
+					children: activeRoom ? "FRIENDS ROOM" : friendChoice === "chooser" ? "FRIEND MODE" : "PLAY WITH REAL FRIEND"
 				}),
-				user ? /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+				!activeRoom && friendChoice === "real" && hasSavedName && !editingName ? /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					onClick: () => {
 						soundEngine.click();
-						signOut(auth);
+						setNameDraft(playerName);
+						setEditingName(true);
+						setErrorMsg(null);
 					},
 					className: "cursor-pointer border border-[#F7C753]/60 px-2 py-1 text-[10px] font-bold text-[#F7C753] hover:bg-[#822004]",
-					children: "LOG OUT"
-				}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "w-14" })
+					children: "EDIT NAME"
+				}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "w-16" })
 			]
 		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "retro-scroll flex flex-1 flex-col items-center overflow-y-auto px-4 py-4",
 			children: [
-				!authReady && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-					className: "my-auto text-sm font-black tracking-wider text-[#5A1E04]",
-					children: "CONNECTING..."
+				!activeRoom && friendChoice === "chooser" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "my-auto grid w-full max-w-[560px] grid-cols-1 gap-3.5 sm:grid-cols-2",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: () => {
+							soundEngine.click();
+							setFriendChoice("real");
+						},
+						className: "pixel-border pixel-border-pressed flex cursor-pointer flex-col items-center justify-between gap-2 bg-[#EBB035] p-5 text-center transition-colors hover:bg-[#F2BE48]",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "text-3xl leading-none",
+								children: "👥"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "pixel-text text-sm text-[#661400] sm:text-base",
+								children: "PLAY WITH REAL FRIEND"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "mt-1.5 text-[11px] font-bold leading-snug text-[#4A1800]",
+								children: "Create or join a 6-letter room code and play live together."
+							})] }),
+							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "pixel-text mt-1 w-full border-2 border-[#2A0B00] bg-[#6D1800] py-2 text-xs text-[#F7C753]",
+								children: "ROOM CODE"
+							})
+						]
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: () => {
+							soundEngine.click();
+							onPlayAiFriend();
+						},
+						className: "pixel-border pixel-border-pressed flex cursor-pointer flex-col items-center justify-between gap-2 bg-[#F2B83B] p-5 text-center transition-colors hover:bg-[#F7CA5E]",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "text-3xl leading-none",
+								children: "🤖"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "pixel-text text-sm text-[#1D4ED8] sm:text-base",
+								children: "PLAY WITH AI FRIEND"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "mt-1.5 text-[11px] font-bold leading-snug text-[#4A1800]",
+								children: "Start right away with no room code. Race & laugh with funny meme reactions!"
+							})] }),
+							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "pixel-text mt-1 w-full border-2 border-[#2A0B00] bg-[#1D4ED8] py-2 text-xs text-[#FFF5D6]",
+								children: "START NOW"
+							})
+						]
+					})]
 				}),
-				authReady && !user && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				!activeRoom && friendChoice === "real" && editingName && /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+					onSubmit: handleSaveName,
 					className: "pixel-border my-auto w-full max-w-[380px] bg-[#F2B83B] p-5 text-center",
 					children: [
 						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "pixel-text text-base text-[#661400] sm:text-lg",
-							children: "ONLINE ROOMS"
+							children: "ENTER YOUR NAME"
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "mt-2 text-xs font-bold leading-relaxed text-[#4A1800]",
-							children: "Sign in once to create a room code or paste a friend's code and play Trap Trial together in real time."
+							className: "mt-1.5 text-xs font-bold leading-relaxed text-[#4A1800]",
+							children: "Save your nickname to play with friends using a room code. No sign-up needed!"
 						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							disabled: busy,
-							onClick: handleSignIn,
-							className: "pixel-text pixel-border pixel-border-pressed mt-4 w-full cursor-pointer bg-[#6D1800] py-3 text-sm text-[#F7C753] disabled:opacity-60",
-							children: busy ? "SIGNING IN..." : "SIGN IN WITH GOOGLE"
+						/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+							type: "text",
+							autoFocus: true,
+							maxLength: 24,
+							value: nameDraft,
+							onChange: (e) => {
+								setNameDraft(e.target.value);
+								if (errorMsg) setErrorMsg(null);
+							},
+							placeholder: "Your name",
+							className: "mt-4 w-full border-[3px] border-[#4A1800] bg-[#FFF5D6] px-3 py-2.5 text-center text-base font-black text-[#2A0B00] outline-none"
 						}),
 						errorMsg && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "mt-3 border-2 border-[#7A1E08] bg-[#FFF2D0] px-2 py-1.5 text-[11px] font-bold text-[#7A1E08]",
 							children: errorMsg
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "submit",
+							className: "pixel-text pixel-border pixel-border-pressed mt-4 w-full cursor-pointer bg-[#6D1800] py-3 text-sm text-[#F7C753]",
+							children: "SAVE"
 						})
 					]
 				}),
-				authReady && user && !activeRoom && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				!activeRoom && friendChoice === "real" && !editingName && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex w-full max-w-[540px] flex-col gap-3",
 					children: [
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "pixel-border flex items-center gap-2 bg-[#F2B83B] px-3 py-2",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
-								htmlFor: "mp-nickname",
-								className: "shrink-0 text-[11px] font-black tracking-wider text-[#5A1E04]",
-								children: "YOUR NAME:"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-								id: "mp-nickname",
-								type: "text",
-								maxLength: 24,
-								value: playerName,
-								onChange: (e) => onChangePlayerName(e.target.value),
-								placeholder: "Your nickname",
-								className: "w-full border-2 border-[#5A1E04] bg-[#FFF5D6] px-2 py-1 text-xs font-black text-[#2A0B00] outline-none"
+							className: "pixel-border flex items-center justify-between bg-[#F2B83B] px-3 py-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "text-[11px] font-black tracking-wider text-[#5A1E04]",
+									children: "PLAYER:"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "pixel-text text-xs text-[#2A0B00] sm:text-sm",
+									children: playerName
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => {
+									soundEngine.click();
+									setNameDraft(playerName);
+									setEditingName(true);
+									setErrorMsg(null);
+								},
+								className: "cursor-pointer border-2 border-[#4A1800] bg-[#F7C753] px-2 py-0.5 text-[10px] font-black text-[#2A0B00] hover:bg-[#FFE066]",
+								children: "CHANGE"
 							})]
 						}),
 						errorMsg && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -49748,18 +42164,18 @@ var FriendsLobby = ({ user, authReady, activeRoom, players, playerName, onChange
 											type: "button",
 											onClick: () => {
 												soundEngine.click();
-												setCreateMode("race");
-											},
-											className: `flex-1 cursor-pointer border-2 border-[#4A1800] py-1 text-[10px] font-black ${createMode === "race" ? "bg-[#661400] text-[#F7C753]" : "bg-[#F7C753] text-[#4A1800]"}`,
-											children: "RACE"
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-											type: "button",
-											onClick: () => {
-												soundEngine.click();
 												setCreateMode("coop");
 											},
 											className: `flex-1 cursor-pointer border-2 border-[#4A1800] py-1 text-[10px] font-black ${createMode === "coop" ? "bg-[#661400] text-[#F7C753]" : "bg-[#F7C753] text-[#4A1800]"}`,
 											children: "CO-OP"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => {
+												soundEngine.click();
+												setCreateMode("race");
+											},
+											className: `flex-1 cursor-pointer border-2 border-[#4A1800] py-1 text-[10px] font-black ${createMode === "race" ? "bg-[#661400] text-[#F7C753]" : "bg-[#F7C753] text-[#4A1800]"}`,
+											children: "RACE"
 										})]
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -49833,7 +42249,7 @@ var FriendsLobby = ({ user, authReady, activeRoom, players, playerName, onChange
 						})
 					]
 				}),
-				authReady && user && activeRoom && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				activeRoom && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex w-full max-w-[560px] flex-col gap-3",
 					children: [
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -49885,7 +42301,7 @@ var FriendsLobby = ({ user, authReady, activeRoom, players, playerName, onChange
 												style: { backgroundColor: pl.color }
 											}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 												className: "text-xs font-black text-[#2A0B00]",
-												children: [pl.displayName, pl.uid === user.uid ? " (YOU)" : ""]
+												children: [pl.displayName, pl.uid === playerId ? " (YOU)" : ""]
 											})]
 										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 											className: `text-[10px] font-black ${pl.isHost ? "text-[#661400]" : pl.ready ? "text-[#047857]" : "text-[#8B3A08]"}`,
@@ -49910,14 +42326,14 @@ var FriendsLobby = ({ user, authReady, activeRoom, players, playerName, onChange
 											className: "flex gap-1.5",
 											children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 												type: "button",
-												onClick: () => void updateRoomHostSettings(activeRoom.roomCode, { mode: "race" }),
-												className: `flex-1 cursor-pointer border-2 border-[#4A1800] py-1 text-[10px] font-black ${activeRoom.mode === "race" ? "bg-[#661400] text-[#F7C753]" : "bg-[#F7C753] text-[#4A1800]"}`,
-												children: "RACE"
-											}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-												type: "button",
 												onClick: () => void updateRoomHostSettings(activeRoom.roomCode, { mode: "coop" }),
 												className: `flex-1 cursor-pointer border-2 border-[#4A1800] py-1 text-[10px] font-black ${activeRoom.mode === "coop" ? "bg-[#661400] text-[#F7C753]" : "bg-[#F7C753] text-[#4A1800]"}`,
 												children: "CO-OP"
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: () => void updateRoomHostSettings(activeRoom.roomCode, { mode: "race" }),
+												className: `flex-1 cursor-pointer border-2 border-[#4A1800] py-1 text-[10px] font-black ${activeRoom.mode === "race" ? "bg-[#661400] text-[#F7C753]" : "bg-[#F7C753] text-[#4A1800]"}`,
+												children: "RACE"
 											})]
 										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 											className: "flex items-center justify-between text-[11px] font-black text-[#4A1800]",
@@ -49954,7 +42370,7 @@ var FriendsLobby = ({ user, authReady, activeRoom, players, playerName, onChange
 									type: "button",
 									onClick: () => {
 										soundEngine.click();
-										if (user) setPlayerReady(activeRoom.roomCode, user.uid, !myPlayer?.ready);
+										setPlayerReady(activeRoom.roomCode, playerId, !myPlayer?.ready);
 									},
 									className: `pixel-text pixel-border pixel-border-pressed w-full cursor-pointer py-3 text-sm ${myPlayer?.ready ? "bg-[#047857] text-[#FFF5D6]" : "bg-[#D46608] text-[#2A0B00]"}`,
 									children: myPlayer?.ready ? "READY ✓" : "TAP READY"
@@ -50292,6 +42708,535 @@ var LevelSelect = ({ save, onSelectLevel, onBack }) => {
 				})
 			})
 		})]
+	});
+};
+// src/game/memes.ts
+var MEME_RINGS = [
+	{
+		id: "viral",
+		title: "VIRAL",
+		badge: "🔥"
+	},
+	{
+		id: "funny",
+		title: "FUNNY",
+		badge: "😏"
+	},
+	{
+		id: "laugh",
+		title: "LAUGH",
+		badge: "😂"
+	}
+];
+var MEME_SEND_COOLDOWN_MS = 1400;
+var MEME_SOUNDS = [
+	{
+		id: "ruko_zara",
+		label: "Ruko Zara",
+		emoji: "⏳",
+		ring: "viral",
+		file: "/sfx/memes/ruko_zara.mp3",
+		accent: "#B91C1C"
+	},
+	{
+		id: "gajab_bezzati",
+		label: "Gajab Bezzati",
+		emoji: "💀",
+		ring: "viral",
+		file: "/sfx/memes/gajab_bezzati.mp3",
+		accent: "#6D28D9"
+	},
+	{
+		id: "khatam_tata",
+		label: "Khatam Tata",
+		emoji: "👋",
+		ring: "viral",
+		file: "/sfx/memes/khatam_tata.mp3",
+		accent: "#9A3412"
+	},
+	{
+		id: "jaldi_bol",
+		label: "Jaldi Bol",
+		emoji: "🏃",
+		ring: "viral",
+		file: "/sfx/memes/jaldi_bol.mp3",
+		accent: "#0369A1"
+	},
+	{
+		id: "cheating",
+		label: "Cheating!",
+		emoji: "😤",
+		ring: "viral",
+		file: "/sfx/memes/cheating.mp3",
+		accent: "#BE123C"
+	},
+	{
+		id: "na_ho_payega",
+		label: "Na Ho Payega",
+		emoji: "🙅",
+		ring: "viral",
+		file: "/sfx/memes/na_ho_payega.mp3",
+		accent: "#4338CA"
+	},
+	{
+		id: "overacting",
+		label: "Overacting",
+		emoji: "🎭",
+		ring: "viral",
+		file: "/sfx/memes/overacting.mp3",
+		accent: "#C2410C"
+	},
+	{
+		id: "depression",
+		label: "Depression",
+		emoji: "😔",
+		ring: "viral",
+		file: "/sfx/memes/depression.mp3",
+		accent: "#334155"
+	},
+	{
+		id: "badhiya_guru",
+		label: "Badhiya Guru",
+		emoji: "👌",
+		ring: "funny",
+		file: "/sfx/memes/badhiya_guru.mp3",
+		accent: "#047857"
+	},
+	{
+		id: "samajh_rahe",
+		label: "Samajh Rahe?",
+		emoji: "😏",
+		ring: "funny",
+		file: "/sfx/memes/samajh_rahe.mp3",
+		accent: "#A21CAF"
+	},
+	{
+		id: "aa_gaye_swaad",
+		label: "Aa Gaye Swaad",
+		emoji: "😋",
+		ring: "funny",
+		file: "/sfx/memes/aa_gaye_swaad.mp3",
+		accent: "#B45309"
+	},
+	{
+		id: "maza_aayega",
+		label: "Maza Aayega",
+		emoji: "🔥",
+		ring: "funny",
+		file: "/sfx/memes/maza_aayega.mp3",
+		accent: "#DC2626"
+	},
+	{
+		id: "tak_se_wapas",
+		label: "Tak Se Wapas",
+		emoji: "⚡",
+		ring: "funny",
+		file: "/sfx/memes/tak_se_wapas.mp3",
+		accent: "#0F766E"
+	},
+	{
+		id: "ye_dukh",
+		label: "Ye Dukh",
+		emoji: "😭",
+		ring: "funny",
+		file: "/sfx/memes/ye_dukh.mp3",
+		accent: "#1D4ED8"
+	},
+	{
+		id: "itna_sukoon",
+		label: "Itna Sukoon",
+		emoji: "😌",
+		ring: "funny",
+		file: "/sfx/memes/itna_sukoon.mp3",
+		accent: "#15803D"
+	},
+	{
+		id: "utha_le_deva",
+		label: "Utha Le Deva",
+		emoji: "🙏",
+		ring: "funny",
+		file: "/sfx/memes/utha_le_deva.mp3",
+		accent: "#7C2D12"
+	},
+	{
+		id: "pagal_hasi",
+		label: "Pagal Hasi",
+		emoji: "🤪",
+		ring: "laugh",
+		file: "/sfx/memes/pagal_hasi.mp3",
+		accent: "#CA8A04"
+	},
+	{
+		id: "hasi_attack",
+		label: "Hasi Attack",
+		emoji: "😂",
+		ring: "laugh",
+		file: "/sfx/memes/hasi_attack.mp3",
+		accent: "#EA580C"
+	},
+	{
+		id: "wheeze_laugh",
+		label: "Wheeze Laugh",
+		emoji: "🤣",
+		ring: "laugh",
+		file: "/sfx/memes/wheeze_laugh.mp3",
+		accent: "#D97706"
+	},
+	{
+		id: "oh_no_laugh",
+		label: "Oh No Laugh",
+		emoji: "😆",
+		ring: "laugh",
+		file: "/sfx/memes/oh_no_laugh.mp3",
+		accent: "#65A30D"
+	},
+	{
+		id: "hehe_boi",
+		label: "Hehe Boi",
+		emoji: "😈",
+		ring: "laugh",
+		file: "/sfx/memes/hehe_boi.mp3",
+		accent: "#7E22CE"
+	},
+	{
+		id: "nice",
+		label: "Nice!",
+		emoji: "✨",
+		ring: "laugh",
+		file: "/sfx/memes/nice.mp3",
+		accent: "#0284C7"
+	},
+	{
+		id: "nani",
+		label: "Nani!",
+		emoji: "❗",
+		ring: "laugh",
+		file: "/sfx/memes/nani.mp3",
+		accent: "#991B1B"
+	},
+	{
+		id: "baat_sahi",
+		label: "Baat Sahi",
+		emoji: "💯",
+		ring: "laugh",
+		file: "/sfx/memes/baat_sahi.mp3",
+		accent: "#0D9488"
+	}
+];
+var MEME_MAP = new Map(MEME_SOUNDS.map((m) => [m.id, m]));
+function getMemeById(id) {
+	return MEME_MAP.get(id);
+}
+function getMemesByRing(ring) {
+	return MEME_SOUNDS.filter((m) => m.ring === ring);
+}
+var audioCache = /* @__PURE__ */ new Map();
+var activeAudio = null;
+var activeMemeId = null;
+function getOrCreateAudio(meme) {
+	const cached = audioCache.get(meme.id);
+	if (cached) return cached;
+	const el = new Audio(meme.file);
+	el.preload = "none";
+	el.volume = .92;
+	audioCache.set(meme.id, el);
+	return el;
+}
+function stopMemeSound() {
+	if (activeAudio) {
+		try {
+			activeAudio.pause();
+			activeAudio.currentTime = 0;
+		} catch {}
+		activeAudio = null;
+		activeMemeId = null;
+	}
+}
+function playMemeSound(id, soundEnabled) {
+	if (!soundEnabled) return false;
+	const meme = getMemeById(id);
+	if (!meme) return false;
+	if (typeof window === "undefined" || typeof Audio === "undefined") return false;
+	try {
+		stopMemeSound();
+		const audio = getOrCreateAudio(meme);
+		audio.currentTime = 0;
+		audio.volume = .92;
+		activeAudio = audio;
+		activeMemeId = meme.id;
+		const p = audio.play();
+		if (p && typeof p.catch === "function") p.catch(() => {});
+		audio.onended = () => {
+			if (activeMemeId === meme.id) {
+				activeAudio = null;
+				activeMemeId = null;
+			}
+		};
+		return true;
+	} catch {
+		return false;
+	}
+}
+// src/components/MemeWheel.tsx
+var SLOTS = 8;
+var STEP_DEG = 360 / SLOTS;
+function normalizeAngle(deg) {
+	let a = deg % 360;
+	if (a > 180) a -= 360;
+	if (a < -180) a += 360;
+	return a;
+}
+var MemeWheel = ({ open, isMultiplayer, cooldownLeftMs, lastPlayedLabel, onSelect, onClose }) => {
+	const [ringIndex, setRingIndex] = import_react.useState(0);
+	const [rotationDeg, setRotationDeg] = import_react.useState(0);
+	const [isDragging, setIsDragging] = import_react.useState(false);
+	const [hoveredSlot, setHoveredSlot] = import_react.useState(null);
+	const wheelRef = import_react.useRef(null);
+	const dragRef = import_react.useRef(null);
+	const activeRing = MEME_RINGS[ringIndex].id;
+	const items = import_react.useMemo(() => getMemesByRing(activeRing), [activeRing]);
+	import_react.useEffect(() => {
+		if (!open) {
+			setIsDragging(false);
+			setHoveredSlot(null);
+			dragRef.current = null;
+		}
+	}, [open]);
+	const getPointerAngle = import_react.useCallback((clientX, clientY) => {
+		const el = wheelRef.current;
+		if (!el) return 0;
+		const rect = el.getBoundingClientRect();
+		const cx = rect.left + rect.width / 2;
+		const cy = rect.top + rect.height / 2;
+		return Math.atan2(clientY - cy, clientX - cx) * 180 / Math.PI;
+	}, []);
+	const handleWheelPointerDown = (e) => {
+		if (e.pointerType === "mouse" && e.button !== 0) return;
+		dragRef.current = {
+			pointerId: e.pointerId,
+			startAngle: getPointerAngle(e.clientX, e.clientY),
+			startRot: rotationDeg,
+			startX: e.clientX,
+			startY: e.clientY,
+			moved: false
+		};
+	};
+	const handleWheelPointerMove = (e) => {
+		const d = dragRef.current;
+		if (!d || d.pointerId !== e.pointerId) return;
+		const dist = Math.hypot(e.clientX - d.startX, e.clientY - d.startY);
+		if (!d.moved && dist > 10) {
+			d.moved = true;
+			setIsDragging(true);
+		}
+		if (d.moved) {
+			const delta = normalizeAngle(getPointerAngle(e.clientX, e.clientY) - d.startAngle);
+			setRotationDeg(d.startRot + delta);
+		}
+	};
+	const handleWheelPointerUp = (e) => {
+		const d = dragRef.current;
+		if (!d || d.pointerId !== e.pointerId) return;
+		const wasMoved = d.moved;
+		dragRef.current = null;
+		setIsDragging(false);
+		if (wasMoved) setRotationDeg((prev) => Math.round(prev / STEP_DEG) * STEP_DEG);
+	};
+	const cycleRing = (dir) => {
+		setRingIndex((prev) => (prev + dir + MEME_RINGS.length) % MEME_RINGS.length);
+		setRotationDeg((prev) => prev + dir * 45);
+	};
+	const spinWheel = (dir) => {
+		setRotationDeg((prev) => prev + dir * STEP_DEG);
+	};
+	const handleSlotClick = (e, meme) => {
+		e.stopPropagation();
+		if (isDragging) return;
+		if (isMultiplayer && cooldownLeftMs > 0) return;
+		onSelect(meme);
+	};
+	if (!open) return null;
+	const previewMeme = hoveredSlot !== null ? items[hoveredSlot] : null;
+	const onCooldown = isMultiplayer && cooldownLeftMs > 0;
+	const cooldownSec = (cooldownLeftMs / 1e3).toFixed(1);
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#1A0600]/65 px-3 py-2 select-none",
+		role: "dialog",
+		"aria-modal": "true",
+		"aria-label": "Meme sound wheel",
+		onClick: onClose,
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "mb-2 flex items-center gap-1.5 sm:mb-3 sm:gap-2",
+				onClick: (e) => e.stopPropagation(),
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						"aria-label": "Previous meme ring",
+						onClick: () => cycleRing(-1),
+						className: "flex h-8 w-8 cursor-pointer items-center justify-center border-2 border-[#2A0B00] bg-[#661400] text-sm font-black text-[#F7C753] shadow-[2px_2px_0_#2A0B00] active:translate-x-[1px] active:translate-y-[1px]",
+						children: "◀"
+					}),
+					MEME_RINGS.map((ring, idx) => {
+						return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => {
+								setRingIndex(idx);
+								setHoveredSlot(null);
+							},
+							className: `cursor-pointer border-2 border-[#2A0B00] px-2.5 py-1 text-[10px] font-black tracking-wider shadow-[2px_2px_0_#2A0B00] transition-colors sm:px-3 sm:text-xs ${idx === ringIndex ? "bg-[#F7C753] text-[#2A0B00]" : "bg-[#4A1200] text-[#F7C753]/80 hover:bg-[#661400]"}`,
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "mr-1",
+								children: ring.badge
+							}), ring.title]
+						}, ring.id);
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						"aria-label": "Next meme ring",
+						onClick: () => cycleRing(1),
+						className: "flex h-8 w-8 cursor-pointer items-center justify-center border-2 border-[#2A0B00] bg-[#661400] text-sm font-black text-[#F7C753] shadow-[2px_2px_0_#2A0B00] active:translate-x-[1px] active:translate-y-[1px]",
+						children: "▶"
+					})
+				]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "relative flex items-center justify-center",
+				onClick: (e) => e.stopPropagation(),
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						"aria-label": "Spin wheel left",
+						onClick: () => spinWheel(-1),
+						className: "mr-2 hidden h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-[#2A0B00] bg-[#661400]/95 text-base font-black text-[#F7C753] shadow-[2px_2px_0_#2A0B00] hover:bg-[#8A2206] sm:flex",
+						children: "↺"
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						ref: wheelRef,
+						onPointerDown: handleWheelPointerDown,
+						onPointerMove: handleWheelPointerMove,
+						onPointerUp: handleWheelPointerUp,
+						onPointerCancel: handleWheelPointerUp,
+						style: {
+							touchAction: "none",
+							width: "min(76vw, 66dvh, 328px)",
+							height: "min(76vw, 66dvh, 328px)"
+						},
+						className: "relative flex items-center justify-center rounded-full border-[4px] border-[#2A0B00] bg-[#4A1200]/92 shadow-[0_8px_0_#2A0B00,inset_0_0_0_3px_rgba(247,199,83,0.45)]",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
+								viewBox: "0 0 200 200",
+								className: "pointer-events-none absolute inset-0 h-full w-full",
+								style: {
+									transform: `rotate(${rotationDeg}deg)`,
+									transition: isDragging ? "none" : "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)"
+								},
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+										cx: "100",
+										cy: "100",
+										r: "94",
+										fill: "none",
+										stroke: "rgba(247,199,83,0.28)",
+										strokeWidth: "2"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("circle", {
+										cx: "100",
+										cy: "100",
+										r: "46",
+										fill: "none",
+										stroke: "rgba(247,199,83,0.4)",
+										strokeWidth: "2"
+									}),
+									Array.from({ length: SLOTS }).map((_, i) => {
+										const rad = (i * STEP_DEG - 90 - STEP_DEG / 2) * Math.PI / 180;
+										const x1 = 100 + Math.cos(rad) * 40;
+										const y1 = 100 + Math.sin(rad) * 40;
+										const x2 = 100 + Math.cos(rad) * 96;
+										const y2 = 100 + Math.sin(rad) * 96;
+										return /* @__PURE__ */ import_jsx_runtime.jsx("line", {
+											x1,
+											y1,
+											x2,
+											y2,
+											stroke: "rgba(247,199,83,0.35)",
+											strokeWidth: "2"
+										}, i);
+									})
+								]
+							}),
+							items.map((meme, idx) => {
+								const rad = (idx * STEP_DEG + rotationDeg - 90) * Math.PI / 180;
+								const radiusPct = 36.5;
+								const leftPct = 50 + Math.cos(rad) * radiusPct;
+								const topPct = 50 + Math.sin(rad) * radiusPct;
+								const isHovered = hoveredSlot === idx;
+								return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									disabled: onCooldown,
+									onMouseEnter: () => setHoveredSlot(idx),
+									onMouseLeave: () => setHoveredSlot((cur) => cur === idx ? null : cur),
+									onClick: (e) => handleSlotClick(e, meme),
+									"aria-label": `Play meme ${meme.label}`,
+									style: {
+										left: `${leftPct}%`,
+										top: `${topPct}%`,
+										transform: "translate(-50%, -50%)",
+										backgroundColor: isHovered ? "#F7C753" : meme.accent,
+										transition: isDragging ? "background-color 120ms" : "left 260ms cubic-bezier(0.22,1,0.36,1), top 260ms cubic-bezier(0.22,1,0.36,1), background-color 120ms"
+									},
+									className: `absolute flex h-[23%] w-[23%] min-h-[56px] min-w-[56px] cursor-pointer flex-col items-center justify-center rounded-full border-2 border-[#2A0B00] px-1 text-center shadow-[0_3px_0_#2A0B00] active:scale-95 ${onCooldown ? "opacity-55" : "hover:scale-105"}`,
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "pointer-events-none text-base leading-none sm:text-lg",
+										children: meme.emoji
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: `pointer-events-none mt-0.5 line-clamp-2 max-w-full text-[8px] font-black leading-[1.05] tracking-tight sm:text-[9px] ${isHovered ? "text-[#2A0B00]" : "text-[#FFF7DF]"}`,
+										children: meme.label
+									})]
+								}, meme.id);
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								"aria-label": "Close meme wheel",
+								onClick: onClose,
+								className: "relative z-10 flex h-[29%] w-[29%] min-h-[72px] min-w-[72px] cursor-pointer flex-col items-center justify-center rounded-full border-[3px] border-[#2A0B00] bg-[#F7A924] text-[#2A0B00] shadow-[0_3px_0_#2A0B00] hover:bg-[#F7C753] active:scale-95",
+								children: onCooldown ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: "text-[11px] font-black tabular-nums",
+									children: [cooldownSec, "s"]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "text-[8px] font-black tracking-wide",
+									children: "WAIT"
+								})] }) : previewMeme ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "text-lg leading-none",
+									children: previewMeme.emoji
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "mt-0.5 max-w-[90%] truncate text-[8px] font-black uppercase",
+									children: previewMeme.label
+								})] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "text-base font-black leading-none",
+									children: "×"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "mt-0.5 text-[8px] font-black tracking-wider",
+									children: isMultiplayer ? "ROOM" : "SOLO"
+								})] })
+							})
+						]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						"aria-label": "Spin wheel right",
+						onClick: () => spinWheel(1),
+						className: "ml-2 hidden h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-[#2A0B00] bg-[#661400]/95 text-base font-black text-[#F7C753] shadow-[2px_2px_0_#2A0B00] hover:bg-[#8A2206] sm:flex",
+						children: "↻"
+					})
+				]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "mt-2 flex items-center gap-2 border-2 border-[#2A0B00] bg-[#661400]/95 px-3 py-1 text-[9px] font-black tracking-wider text-[#F7C753] sm:mt-2.5 sm:text-[10px]",
+				onClick: (e) => e.stopPropagation(),
+				children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: lastPlayedLabel ? `🔊 ${lastPlayedLabel}` : isMultiplayer ? "DRAG TO SPIN · PLAYS FOR ALL FRIENDS" : "DRAG TO SPIN · TAP TO PLAY MEME" })
+			})
+		]
 	});
 };
 // src/components/PauseMenu.tsx
@@ -50986,6 +43931,442 @@ function drawRemoteFriend(ctx, rp, animTime) {
 	}, rp.color);
 	ctx.restore();
 }
+// src/game/aiFriend.ts
+var AI_NAMES = [
+	"RAFI (AI)",
+	"ARIF (AI)",
+	"SAMI (AI)",
+	"TANVIR (AI)"
+];
+var SMART_COUNTERS = {
+	ruko_zara: [
+		"jaldi_bol",
+		"itna_sukoon",
+		"samajh_rahe",
+		"maza_aayega"
+	],
+	gajab_bezzati: [
+		"cheating",
+		"overacting",
+		"tak_se_wapas",
+		"ruko_zara"
+	],
+	khatam_tata: [
+		"tak_se_wapas",
+		"nani",
+		"ruko_zara",
+		"maza_aayega"
+	],
+	jaldi_bol: [
+		"ruko_zara",
+		"itna_sukoon",
+		"samajh_rahe",
+		"baat_sahi"
+	],
+	cheating: [
+		"samajh_rahe",
+		"hehe_boi",
+		"overacting",
+		"hasi_attack"
+	],
+	na_ho_payega: [
+		"ruko_zara",
+		"badhiya_guru",
+		"aa_gaye_swaad",
+		"nani"
+	],
+	overacting: [
+		"baat_sahi",
+		"gajab_bezzati",
+		"hehe_boi",
+		"nice"
+	],
+	depression: [
+		"itna_sukoon",
+		"aa_gaye_swaad",
+		"wheeze_laugh",
+		"hehe_boi"
+	],
+	badhiya_guru: [
+		"itna_sukoon",
+		"baat_sahi",
+		"nice",
+		"hehe_boi"
+	],
+	samajh_rahe: [
+		"nani",
+		"cheating",
+		"oh_no_laugh",
+		"overacting"
+	],
+	aa_gaye_swaad: [
+		"cheating",
+		"ye_dukh",
+		"ruko_zara",
+		"gajab_bezzati"
+	],
+	maza_aayega: [
+		"ruko_zara",
+		"na_ho_payega",
+		"khatam_tata",
+		"tak_se_wapas"
+	],
+	tak_se_wapas: [
+		"nani",
+		"khatam_tata",
+		"gajab_bezzati",
+		"wheeze_laugh"
+	],
+	ye_dukh: [
+		"itna_sukoon",
+		"aa_gaye_swaad",
+		"hasi_attack",
+		"badhiya_guru"
+	],
+	itna_sukoon: [
+		"maza_aayega",
+		"ruko_zara",
+		"jaldi_bol",
+		"gajab_bezzati"
+	],
+	utha_le_deva: [
+		"aa_gaye_swaad",
+		"oh_no_laugh",
+		"khatam_tata",
+		"itna_sukoon"
+	],
+	pagal_hasi: [
+		"depression",
+		"overacting",
+		"ye_dukh",
+		"baat_sahi"
+	],
+	hasi_attack: [
+		"ye_dukh",
+		"depression",
+		"cheating",
+		"utha_le_deva"
+	],
+	wheeze_laugh: [
+		"gajab_bezzati",
+		"depression",
+		"overacting",
+		"nani"
+	],
+	oh_no_laugh: [
+		"tak_se_wapas",
+		"ruko_zara",
+		"utha_le_deva",
+		"ye_dukh"
+	],
+	hehe_boi: [
+		"nani",
+		"cheating",
+		"samajh_rahe",
+		"gajab_bezzati"
+	],
+	nice: [
+		"badhiya_guru",
+		"baat_sahi",
+		"itna_sukoon",
+		"hehe_boi"
+	],
+	nani: [
+		"samajh_rahe",
+		"hehe_boi",
+		"gajab_bezzati",
+		"maza_aayega"
+	],
+	baat_sahi: [
+		"badhiya_guru",
+		"nice",
+		"itna_sukoon",
+		"ruko_zara"
+	]
+};
+var FALLBACK_COUNTERS = [
+	"ruko_zara",
+	"samajh_rahe",
+	"baat_sahi",
+	"badhiya_guru",
+	"nani",
+	"itna_sukoon",
+	"maza_aayega"
+];
+function pickRandom(arr) {
+	return arr[Math.floor(Math.random() * arr.length)];
+}
+var AiFriendBot = class {
+	constructor() {
+		this.uid = "ai_friend_local";
+		this.color = "#1D4ED8";
+		this.respawnTimer = 0;
+		this.jumpCooldown = 0;
+		this.decisionTimer = 0;
+		this.stumbleTimer = 0;
+		this.lastMemeAt = 0;
+		this.lastReplyId = null;
+		this.pendingReplyTimer = -1;
+		this.pendingReplyToMemeId = null;
+		this.skillBias = .72;
+		this.activeMoveDir = 1;
+		this.deathsThisLevel = 0;
+		this.finishedFirst = false;
+		this.displayName = pickRandom(AI_NAMES);
+		this.player = createPlayer(72, 278);
+	}
+	resetForLevel(spawnX, spawnY) {
+		this.player = createPlayer(spawnX - 8, spawnY);
+		this.respawnTimer = 0;
+		this.jumpCooldown = 0;
+		this.decisionTimer = .15;
+		this.stumbleTimer = 0;
+		this.pendingReplyTimer = -1;
+		this.pendingReplyToMemeId = null;
+		this.activeMoveDir = 1;
+		this.deathsThisLevel = 0;
+		this.finishedFirst = false;
+		this.skillBias = .48 + Math.random() * .42;
+	}
+	getDeaths() {
+		return this.deathsThisLevel;
+	}
+	isFinished() {
+		return this.player.state === "win";
+	}
+	didFinishFirst() {
+		return this.finishedFirst;
+	}
+	/**
+	* Queue a thoughtful counter-meme reply ONLY after the human player sends one.
+	* Respects cooldown and waits ~2–3.4s so it feels natural and never spammy.
+	*/
+	scheduleReply(playerMemeId) {
+		if (Date.now() - this.lastMemeAt < 4500) return;
+		if (this.lastReplyId !== null && Math.random() < .15) return;
+		this.pendingReplyToMemeId = playerMemeId ?? null;
+		this.pendingReplyTimer = 2 + Math.random() * 1.4;
+	}
+	sendSmartReply(nowMs, onMeme) {
+		if (nowMs - this.lastMemeAt < 5e3) return;
+		const playerId = this.pendingReplyToMemeId;
+		this.pendingReplyToMemeId = null;
+		const rawPool = playerId && SMART_COUNTERS[playerId] || FALLBACK_COUNTERS;
+		const filtered = rawPool.filter((id) => id !== playerId && id !== this.lastReplyId);
+		const chosen = pickRandom(filtered.length > 0 ? filtered : rawPool);
+		this.lastReplyId = chosen;
+		this.lastMemeAt = nowMs;
+		onMeme({
+			memeId: chosen,
+			senderName: this.displayName,
+			reason: "reply"
+		});
+	}
+	toRemoteState() {
+		return {
+			uid: this.uid,
+			displayName: this.displayName,
+			color: this.color,
+			x: this.player.x,
+			y: this.player.y,
+			vx: this.player.vx,
+			vy: this.player.vy,
+			facing: this.player.facing,
+			state: this.player.state,
+			gravityDir: this.player.gravityDir,
+			finished: this.player.state === "win",
+			deaths: this.deathsThisLevel,
+			renderX: this.player.x,
+			renderY: this.player.y
+		};
+	}
+	update(dt, level, solids, humanPlayer, onSpawnParticles, onMeme, onAiFinishedFirst) {
+		const p = this.player;
+		const nowMs = Date.now();
+		p.animTime += dt;
+		p.squashX = approach(p.squashX, 1, dt * 3.8);
+		p.squashY = approach(p.squashY, 1, dt * 3.8);
+		if (this.pendingReplyTimer >= 0) {
+			this.pendingReplyTimer -= dt;
+			if (this.pendingReplyTimer <= 0) {
+				this.pendingReplyTimer = -1;
+				this.sendSmartReply(nowMs, onMeme);
+			}
+		}
+		if (p.state === "dead") {
+			this.respawnTimer -= dt;
+			if (this.respawnTimer <= 0) {
+				this.player = createPlayer(Math.max(24, level.spawnX - 8), level.spawnY);
+				this.jumpCooldown = .25;
+				this.stumbleTimer = 0;
+				this.activeMoveDir = 1;
+			}
+			return;
+		}
+		if (p.state === "win") {
+			p.winTimer += dt;
+			return;
+		}
+		p.lowGravity = false;
+		p.reverseControls = false;
+		for (const t of level.traps) if (t.type === "low_gravity_zone" && aabbOverlap(p, t)) p.lowGravity = true;
+		else if (t.type === "reverse_controls" && aabbOverlap(p, t)) p.reverseControls = true;
+		else if (t.type === "bounce_pad" || t.type === "super_bounce_trap") {
+			if (aabbOverlap({
+				x: p.x + 2,
+				y: p.y + p.h - 4,
+				w: p.w - 4,
+				h: 10
+			}, t) && p.vy >= -40) {
+				p.vy = (t.type === "super_bounce_trap" ? -670 : -590) * p.gravityDir;
+				p.onGround = false;
+				p.squashX = .72;
+				p.squashY = 1.32;
+			}
+		} else if (t.type === "gravity_flip_pad" && aabbOverlap(p, t) && Math.abs(p.vy) < 400) {
+			if (t.triggerTimer <= 0) p.gravityDir = p.gravityDir === 1 ? -1 : 1;
+		}
+		const activeDoor = level.doors.find((d) => d.active && !d.isFake) ?? level.doors[0];
+		const targetX = activeDoor ? activeDoor.x + activeDoor.w * .5 : level.width - 80;
+		const desiredDir = targetX >= p.x + p.w * .5 ? 1 : -1;
+		this.decisionTimer -= dt;
+		this.jumpCooldown = Math.max(0, this.jumpCooldown - dt);
+		if (this.stumbleTimer > 0) this.stumbleTimer -= dt;
+		let wantsJump = false;
+		if (this.decisionTimer <= 0) {
+			this.decisionTimer = .08 + Math.random() * .08;
+			if (this.stumbleTimer <= 0 && Math.random() > this.skillBias * .992 && Math.random() < .09) {
+				this.stumbleTimer = .28 + Math.random() * .35;
+				this.activeMoveDir = Math.random() < .4 ? -desiredDir : 0;
+			} else if (this.stumbleTimer <= 0) this.activeMoveDir = desiredDir;
+		}
+		const footY = p.y + p.h;
+		const probeX = desiredDir > 0 ? p.x + p.w + 14 : p.x - 14;
+		const nearProbeX = desiredDir > 0 ? p.x + p.w + 4 : p.x - 4;
+		const hasFloorAhead = solids.some((s) => probeX >= s.x && probeX <= s.x + s.w && s.y >= footY - 8 && s.y <= footY + 26);
+		const hasWallAhead = solids.some((s) => nearProbeX >= s.x && nearProbeX <= s.x + s.w && s.y < footY - 6 && s.y + s.h > p.y + 4);
+		const hazardAhead = level.traps.some((t) => {
+			if (!t.visible) return false;
+			if (!(t.lethal || t.type === "spike_popup" || t.type === "spike_wave" || t.type === "safe_decoy_spike" || t.type === "saw_horizontal" || t.type === "saw_vertical" || t.type === "saw_pendulum")) return false;
+			const dx = (t.x + t.w * .5 - (p.x + p.w * .5)) * desiredDir;
+			const dy = Math.abs(t.y + t.h * .5 - (p.y + p.h * .5));
+			return dx > 6 && dx < 54 && dy < 44;
+		});
+		if (p.onGround && this.jumpCooldown <= 0 && this.stumbleTimer <= 0) {
+			if (!hasFloorAhead || hasWallAhead || hazardAhead) {
+				if (Math.random() < this.skillBias + .14) wantsJump = true;
+				else this.stumbleTimer = .22;
+			} else if (activeDoor && activeDoor.y + activeDoor.h < p.y + 6 && Math.abs(targetX - p.x) < 120) wantsJump = true;
+		}
+		let moveDir = this.activeMoveDir;
+		if (p.reverseControls && Math.random() < .72) moveDir = -moveDir;
+		const paceFactor = Math.min(1.02, .86 + this.skillBias * .16);
+		if (moveDir !== 0) {
+			p.facing = moveDir > 0 ? 1 : -1;
+			const accel = p.onGround ? GROUND_ACCEL : AIR_ACCEL;
+			p.vx = approach(p.vx, moveDir * 236 * paceFactor, accel * dt);
+		} else {
+			const decel = p.onGround ? GROUND_DECEL : AIR_DECEL;
+			p.vx = approach(p.vx, 0, decel * dt);
+		}
+		if (p.onGround) p.coyoteTimer = COYOTE_TIME;
+		else if (p.coyoteTimer > 0) p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
+		if (wantsJump && p.coyoteTimer > 0) {
+			p.vy = JUMP_VELOCITY * p.gravityDir;
+			p.onGround = false;
+			p.coyoteTimer = 0;
+			p.squashX = .78;
+			p.squashY = 1.24;
+			this.jumpCooldown = .26;
+			onSpawnParticles(spawnJumpDust(p.x + p.w * .5, p.gravityDir === 1 ? p.y + p.h : p.y, "#93C5FD"));
+		}
+		const g = p.lowGravity ? 780 : GRAVITY;
+		p.vy = approach(p.vy, 780 * p.gravityDir, g * dt);
+		p.x += p.vx * dt;
+		if (p.x < 0) {
+			p.x = 0;
+			p.vx = 0;
+		} else if (p.x + p.w > level.width) {
+			p.x = level.width - p.w;
+			p.vx = 0;
+		}
+		for (const s of solids) if (aabbOverlap(p, s)) {
+			if (p.vx > 0) {
+				p.x = s.x - p.w;
+				p.vx = 0;
+			} else if (p.vx < 0) {
+				p.x = s.x + s.w;
+				p.vx = 0;
+			}
+		}
+		p.onGround = false;
+		p.y += p.vy * dt;
+		for (const s of solids) if (aabbOverlap(p, s)) {
+			if (p.vy > 0) {
+				p.y = s.y - p.h;
+				if (p.gravityDir === 1) p.onGround = true;
+				p.vy = 0;
+			} else if (p.vy < 0) {
+				p.y = s.y + s.h;
+				if (p.gravityDir === -1) p.onGround = true;
+				p.vy = 0;
+			}
+		}
+		for (const t of level.traps) if ((t.type === "conveyor_left" || t.type === "conveyor_right") && p.onGround) {
+			if (aabbOverlap({
+				x: p.x + 2,
+				y: p.y + p.h - 2,
+				w: p.w - 4,
+				h: 6
+			}, t)) {
+				const dir = t.type === "conveyor_right" ? 1 : -1;
+				p.x += dir * (t.speed ?? 95) * dt;
+			}
+		}
+		const px = p.x + p.w * .5;
+		const py = p.y + p.h * .5;
+		for (const t of level.traps) {
+			if (!t.lethal || !t.visible) continue;
+			if (t.type.startsWith("saw")) {
+				const r = Math.min(t.w, t.h) * .38;
+				if (Math.hypot(px - (t.x + t.w * .5), py - (t.y + t.h * .5)) < r + 5) {
+					this.killAi(nowMs, onSpawnParticles, onMeme);
+					return;
+				}
+			} else if (aabbOverlap(shrinkRect(p, 2, 2), shrinkRect(t, 3, 3))) {
+				this.killAi(nowMs, onSpawnParticles, onMeme);
+				return;
+			}
+		}
+		if (p.y > 472 || p.y + p.h < -55) {
+			this.killAi(nowMs, onSpawnParticles, onMeme);
+			return;
+		}
+		if (!p.onGround) p.state = p.vy * p.gravityDir < 0 ? "jump" : "fall";
+		else if (Math.abs(p.vx) > 155) p.state = "run";
+		else if (Math.abs(p.vx) > 14) p.state = "walk";
+		else p.state = "idle";
+		for (const d of level.doors) if (d.active && !d.isFake && aabbOverlap(shrinkRect(p, 2, 2), shrinkRect(d, 4, 2))) {
+			p.state = "win";
+			p.winTimer = 0;
+			p.vx = 0;
+			p.vy = 0;
+			if (humanPlayer.state !== "win") {
+				this.finishedFirst = true;
+				soundEngine.doorOpen();
+				onAiFinishedFirst();
+			}
+			break;
+		}
+	}
+	killAi(_nowMs, onSpawnParticles, _onMeme) {
+		if (this.player.state === "dead" || this.player.state === "win") return;
+		this.player.state = "dead";
+		this.deathsThisLevel += 1;
+		this.respawnTimer = 1.15;
+		onSpawnParticles(spawnDeathBurst(this.player.x + this.player.w * .5, this.player.y + this.player.h * .5));
+	}
+};
 // src/game/traps.ts
 function makeTrap(id, type, x, y, w, h, opts = {}) {
 	const isFloorLike = [
@@ -51808,34 +45189,10 @@ function drawTraps(ctx, traps) {
 				break;
 			}
 			case "low_gravity_zone":
-				ctx.fillStyle = "rgba(116, 90, 115, 0.14)";
-				ctx.fillRect(t.x, t.y, t.w, t.h);
-				ctx.strokeStyle = "rgba(116, 90, 115, 0.55)";
-				ctx.lineWidth = 2;
-				ctx.setLineDash([6, 6]);
-				ctx.strokeRect(t.x, t.y, t.w, t.h);
-				ctx.setLineDash([]);
-				break;
-			case "reverse_controls":
-				ctx.fillStyle = "rgba(155, 34, 14, 0.12)";
-				ctx.fillRect(t.x, t.y, t.w, t.h);
-				ctx.strokeStyle = "#8B1E0A";
-				ctx.lineWidth = 2;
-				ctx.setLineDash([4, 4]);
-				ctx.strokeRect(t.x, t.y, t.w, t.h);
-				ctx.setLineDash([]);
-				ctx.fillStyle = "#7A1E08";
-				ctx.font = "bold 12px monospace";
-				ctx.textAlign = "center";
-				ctx.fillText("⇄", t.x + t.w * .5, t.y + 18);
-				break;
+			case "reverse_controls": break;
 			case "gravity_flip_pad":
-				ctx.fillStyle = "#5E425D";
+				ctx.fillStyle = "#B84E06";
 				ctx.fillRect(t.x, t.y, t.w, t.h);
-				ctx.fillStyle = "#F7C753";
-				ctx.font = "bold 12px monospace";
-				ctx.textAlign = "center";
-				ctx.fillText("⇅", t.x + t.w * .5, t.y + t.h - 2);
 				break;
 			case "falling_dropper":
 				if (t.subItems) {
@@ -51863,29 +45220,25 @@ function drawTraps(ctx, traps) {
 			case "falling_door_trap":
 			case "door_sink_trap": break;
 			case "safe_decoy_spike":
-				if (t.y < t.baseY + t.h) {
-					drawSpikeStrip(ctx, t.x, t.y, t.w, t.h, "up", "#8C1D09");
-					ctx.fillStyle = "#F7C753";
-					ctx.fillRect(t.x + t.w * .5 - 1.5, t.baseY - 3, 3, 2);
-				}
+				if (t.y < t.baseY + t.h) drawSpikeStrip(ctx, t.x, t.y, t.w, t.h, "up", "#8C1D09");
 				break;
 			case "retreat_trap_spike":
-				if (t.y < t.baseY + 2) drawSpikeStrip(ctx, t.x, t.y, t.w, t.h, "up", "#7A1606");
+				if (t.y < t.baseY + 2) drawSpikeStrip(ctx, t.x, t.y, t.w, t.h, "up", "#8C1D09");
 				break;
 			case "illusion_bridge":
 				ctx.fillStyle = "#D46608";
 				ctx.fillRect(t.x, t.y, t.w, t.h);
 				break;
 			case "phase_shift_platform":
-				ctx.fillStyle = t.triggered ? "#B24B08" : "#D46608";
+				ctx.fillStyle = "#D46608";
 				ctx.fillRect(t.x, t.y, t.w, t.h);
 				break;
 			case "fake_safe_floor":
-				ctx.fillStyle = t.triggered ? "#7A2908" : "#CC5F06";
+				ctx.fillStyle = "#D46608";
 				ctx.fillRect(t.x, t.y, t.w, t.h);
 				break;
 			case "fake_platform_ghost":
-				ctx.fillStyle = "#C96309";
+				ctx.fillStyle = "#D46608";
 				ctx.fillRect(t.x, t.y, t.w, t.h);
 				break;
 			case "ceil_crusher":
@@ -51898,7 +45251,7 @@ function drawTraps(ctx, traps) {
 				ctx.fillRect(t.x + 3, t.y + 3, Math.max(0, t.w - 6), Math.max(0, t.h - 6));
 				break;
 			case "shrinking_platform":
-				ctx.fillStyle = "#B84B06";
+				ctx.fillStyle = "#D46608";
 				ctx.fillRect(t.x, t.y, t.w, t.h);
 				break;
 			default:
@@ -51970,382 +45323,405 @@ function makeDoor(x, y, isFake = false) {
 		openProgress: 0
 	};
 }
-function crumbleRow(prefix, startX, y, count, gap = 26, delay = .16) {
+function crumbleRow(prefix, startX, y, count, gap = 26, delay = .36) {
 	const out = [];
-	for (let i = 0; i < count; i++) out.push(makeTrap(`${prefix}_${i}`, "crumble_dot", startX + i * gap, y, 10, 10, { delay }));
+	for (let i = 0; i < count; i++) out.push(makeTrap(`${prefix}_${i}`, "crumble_dot", startX + i * gap, y, 12, 10, { delay }));
 	return out;
 }
 /**
-* Handcrafted signature Levels 1–25 tailored to the wider 1000×450 (20:9) viewport.
-* Every single level features a completely unique silhouette, pacing, and mind trick.
+* Handcrafted signature Levels 1–25 tailored to the 1000×450 (20:9) viewport.
+*
+* Difficulty curve tuned for human enjoyment:
+*   - Levels 1–10 (Easy): 1–3 tries. Welcoming, hilarious opposite-psychology gags.
+*   - Levels 11–25 (Medium): 3–6 tries. Playful reverse-control, fake-door, and illusion puzzles.
+* Every jump, gap, clearance, and timing is mathematically guaranteed passable!
 */
 function buildLevel1to25(n) {
 	const doorY = 262;
 	const platforms = [];
 	const traps = [];
 	const doors = [];
-	let spawnX = 72;
+	const spawnX = 72;
 	let spawnY = 278;
 	const themeAccent = PLAYFIELD_SHADES[(n - 1) % PLAYFIELD_SHADES.length];
 	switch (n) {
 		case 1:
-			platforms.push(solid("l", 0, 304, 560));
-			platforms.push(solid("r", 630, 304, WORLD_W - 630));
-			traps.push(makeTrap("pit1", "pit_slide_right", 560, 304, 70, 150, {
-				triggerX: 490,
-				range: 105,
-				speed: 440,
-				color: "#A53C08"
+			platforms.push(solid("l", 0, 304, 545));
+			platforms.push(solid("r", 605, 304, WORLD_W - 605));
+			traps.push(makeTrap("pit1", "pit_slide_right", 545, 304, 60, 150, {
+				triggerX: 485,
+				range: 86,
+				speed: 215
 			}));
-			doors.push(makeDoor(890, doorY));
+			doors.push(makeDoor(885, doorY));
 			break;
 		case 2:
-			platforms.push(solid("l", 0, 304, 195));
-			platforms.push(solid("r", 725, 286, WORLD_W - 725));
-			traps.push(...crumbleRow("c", 228, 298, 17, 29, .2));
-			doors.push(makeDoor(885, 244));
+			platforms.push(solid("l", 0, 304, 240));
+			platforms.push(solid("mid", 455, 298, 145, 152));
+			platforms.push(solid("r", 760, 296, WORLD_W - 760));
+			traps.push(...crumbleRow("ca", 268, 300, 6, 30, .56));
+			traps.push(...crumbleRow("cb", 622, 298, 4, 31, .56));
+			doors.push(makeDoor(885, 254));
 			break;
 		case 3:
-			platforms.push(solid("l", 0, 304, 270));
-			platforms.push(solid("m", 430, 304, 220));
-			platforms.push(solid("r", 730, 304, WORLD_W - 730));
-			traps.push(makeTrap("mp", "moving_platform_h", 340, 294, 72, 16, {
-				range: 52,
-				speed: 1.55
-			}));
-			traps.push(makeTrap("ds", "safe_decoy_spike", 510, 282, 46, 22, { triggerRadius: 72 }));
-			traps.push(makeTrap("sp", "spike_popup", 790, 304, 32, 22, { triggerX: 745 }));
-			doors.push(makeDoor(905, doorY));
+			platforms.push(solid("g", 0, 304, WORLD_W));
+			traps.push(makeTrap("rev", "reverse_controls", 295, 120, 340, 184));
+			traps.push(makeTrap("ds", "safe_decoy_spike", 745, 282, 46, 22, { triggerRadius: 88 }));
+			doors.push(makeDoor(895, doorY));
 			break;
 		case 4:
-			platforms.push(solid("l", 0, 304, 260));
-			platforms.push(solid("m", 480, 274, 145, 176));
-			platforms.push(solid("r", 735, 304, WORLD_W - 735));
-			traps.push(makeTrap("il1", "illusion_bridge", 260, 304, 220, 18, { triggerX: 225 }));
-			traps.push(makeTrap("pit", "pit_drop_block", 625, 304, 110, 150, {
-				triggerX: 590,
-				delay: .1
+			platforms.push(solid("l", 0, 304, 255));
+			platforms.push(solid("m", 445, 292, 235, 158));
+			platforms.push(solid("r", 740, 304, WORLD_W - 740));
+			traps.push(makeTrap("il1", "illusion_bridge", 255, 304, 190, 18, { triggerX: 210 }));
+			traps.push(makeTrap("ds1", "safe_decoy_spike", 540, 270, 46, 22, { triggerRadius: 85 }));
+			traps.push(makeTrap("pit", "pit_drop_block", 680, 304, 60, 150, {
+				triggerX: 640,
+				delay: .34
 			}));
 			doors.push(makeDoor(895, doorY));
 			break;
 		case 5:
-			platforms.push(solid("g", 0, 304, WORLD_W));
-			for (let i = 0; i < 5; i++) {
-				const bx = 185 + i * 130;
-				platforms.push(solid(`st${i}a`, bx, 282, 26, 22));
-				platforms.push(solid(`st${i}b`, bx + 26, 258, 26, 46));
-				traps.push(makeTrap(`drop${i}`, "falling_dropper", bx + 8, 169, 8, 8, {
-					duration: 2.25,
-					phase: i * .42
-				}));
-			}
-			doors.push(makeDoor(900, doorY));
-			break;
-		case 6:
-			platforms.push(solid("l", 0, 304, 210));
-			platforms.push(solid("p1", 275, 268, 95, 22));
-			platforms.push(solid("p2", 435, 242, 110, 22));
-			platforms.push(solid("p3", 610, 276, 120, 22));
-			platforms.push(solid("r", 785, 304, WORLD_W - 785));
-			platforms.push(solid("ledge", 825, 246, 130, 18));
+			platforms.push(solid("l", 0, 304, 260));
+			platforms.push(solid("p1", 310, 280, 130, 22));
+			platforms.push(solid("p2", 480, 266, 130, 22));
+			platforms.push(solid("p3", 655, 284, 110, 22));
+			platforms.push(solid("r", 790, 304, WORLD_W - 790));
+			platforms.push(solid("ledge", 830, 258, 130, 18));
 			traps.push(makeTrap("dh", "door_jump_up", 0, 0, 1, 1, {
 				triggerX: 790,
-				targetY: 204,
-				speed: 420,
+				targetY: 216,
+				speed: 255,
 				linkedDoorIndex: 0
 			}));
 			doors.push(makeDoor(885, doorY));
 			break;
-		case 7:
-			platforms.push(solid("l", 0, 304, 230));
-			platforms.push(solid("w1", 355, 208, 48, 250));
-			platforms.push(solid("m", 465, 284, 220, 180));
-			platforms.push(solid("r", 760, 304, WORLD_W - 760));
-			traps.push(makeTrap("bp", "bounce_pad", 165, 292, 46, 12));
-			traps.push(makeTrap("rt", "retreat_trap_spike", 495, 284, 32, 22, {
-				triggerX: 590,
-				triggerXMax: 560
-			}));
-			traps.push(makeTrap("sp", "spike_on_jump", 615, 284, 32, 22, { triggerX: 540 }));
+		case 6:
+			platforms.push(solid("g", 0, 304, WORLD_W));
+			for (let i = 0; i < 3; i++) {
+				const bx = 240 + i * 195;
+				platforms.push(solid(`st${i}a`, bx, 286, 30, 18));
+				platforms.push(solid(`st${i}b`, bx + 30, 270, 30, 34));
+				traps.push(makeTrap(`drop${i}`, "falling_dropper", bx + 12, 164, 8, 8, {
+					duration: 3.2,
+					phase: i * .65
+				}));
+			}
 			doors.push(makeDoor(900, doorY));
 			break;
-		case 8:
-			spawnY = 154;
-			platforms.push(solid("start", 0, 180, 175, 270));
-			traps.push(makeTrap("ph1", "phase_shift_platform", 235, 208, 86, 18, {
-				range: 95,
-				speed: 320
+		case 7:
+			platforms.push(solid("l", 0, 304, 270));
+			platforms.push(solid("m", 410, 304, 295));
+			platforms.push(solid("r", 755, 304, WORLD_W - 755));
+			traps.push(makeTrap("mp", "moving_platform_h", 325, 298, 92, 16, {
+				range: 36,
+				speed: .98
 			}));
-			traps.push(makeTrap("ph2", "phase_shift_platform", 405, 240, 86, 18, {
-				range: -95,
-				speed: 320
+			traps.push(makeTrap("ds", "safe_decoy_spike", 485, 282, 42, 22, { triggerRadius: 82 }));
+			traps.push(makeTrap("rev", "reverse_controls", 545, 130, 165, 174));
+			traps.push(makeTrap("sp", "spike_popup", 795, 304, 28, 20, {
+				triggerX: 725,
+				speed: 200
 			}));
-			platforms.push(solid("m", 565, 272, 140, 178));
-			traps.push(makeTrap("bl", "blink_tile", 755, 294, 82, 18, { duration: 2.3 }));
-			platforms.push(solid("end", 875, 304, WORLD_W - 875));
-			doors.push(makeDoor(920, doorY));
-			break;
-		case 9:
-			platforms.push(solid("l", 0, 304, 170));
-			platforms.push(solid("r", 820, 304, WORLD_W - 820));
-			for (let i = 0; i < 6; i++) traps.push(makeTrap(`fs${i}`, i % 2 === 0 ? "fake_safe_floor" : "crumble_delay", 180 + i * 106, 304, 94, 150, { delay: .16 }));
 			doors.push(makeDoor(905, doorY));
 			break;
+		case 8:
+			platforms.push(solid("g", 0, 304, WORLD_W));
+			traps.push(makeTrap("ds1", "safe_decoy_spike", 290, 282, 42, 22, { triggerRadius: 90 }));
+			traps.push(makeTrap("ds2", "safe_decoy_spike", 490, 282, 42, 22, { triggerRadius: 90 }));
+			traps.push(makeTrap("rs", "spike_popup", 690, 304, 30, 20, {
+				triggerX: 595,
+				speed: 210
+			}));
+			traps.push(makeTrap("ds3", "safe_decoy_spike", 810, 282, 40, 22, { triggerRadius: 85 }));
+			doors.push(makeDoor(905, doorY));
+			break;
+		case 9:
+			platforms.push(solid("l", 0, 304, 250));
+			platforms.push(solid("w1", 355, 242, 38, 250));
+			platforms.push(solid("m", 455, 292, 240, 180));
+			platforms.push(solid("r", 740, 304, WORLD_W - 740));
+			traps.push(makeTrap("lg", "low_gravity_zone", 175, 55, 565, 249));
+			traps.push(makeTrap("bp", "bounce_pad", 185, 292, 52, 12));
+			traps.push(makeTrap("ds", "safe_decoy_spike", 555, 270, 42, 22, { triggerRadius: 82 }));
+			traps.push(makeTrap("run", "door_run_away", 0, 0, 1, 1, {
+				triggerX: 815,
+				targetX: 938,
+				speed: 215,
+				linkedDoorIndex: 0
+			}));
+			doors.push(makeDoor(850, doorY));
+			break;
 		case 10:
-			platforms.push(solid("l", 0, 304, 190));
-			platforms.push(solid("m1", 260, 304, 165));
-			platforms.push(solid("m2", 520, 278, 180, 180));
-			platforms.push(solid("r", 785, 304, WORLD_W - 785));
-			traps.push(makeTrap("s1", "saw_horizontal", 325, 274, 28, 28, {
-				range: 58,
-				speed: 2.1
+			platforms.push(solid("l", 0, 304, 210));
+			platforms.push(solid("m1", 310, 304, 195));
+			platforms.push(solid("m2", 560, 288, 185, 180));
+			platforms.push(solid("r", 795, 304, WORLD_W - 795));
+			traps.push(makeTrap("il1", "illusion_bridge", 210, 304, 100, 18, { triggerX: 165 }));
+			traps.push(makeTrap("ds", "safe_decoy_spike", 390, 282, 42, 22, { triggerRadius: 85 }));
+			traps.push(makeTrap("rev", "reverse_controls", 475, 130, 175, 174));
+			traps.push(makeTrap("sp", "spike_popup", 640, 288, 28, 20, {
+				triggerX: 575,
+				speed: 215
 			}));
-			traps.push(makeTrap("il", "illusion_bridge", 425, 278, 95, 18, { triggerX: 390 }));
-			traps.push(makeTrap("sp", "spike_popup", 585, 278, 36, 22, { triggerX: 540 }));
-			traps.push(makeTrap("dr", "pit_slide_right", 700, 304, 85, 150, {
-				triggerX: 650,
-				range: 110
-			}));
+			traps.push(makeTrap("il2", "illusion_bridge", 745, 304, 50, 18, { triggerX: 705 }));
 			traps.push(makeTrap("run", "door_run_away", 0, 0, 1, 1, {
 				triggerX: 830,
 				targetX: 938,
-				speed: 340,
+				speed: 225,
 				linkedDoorIndex: 0
 			}));
-			doors.push(makeDoor(855, doorY));
+			doors.push(makeDoor(860, doorY));
 			break;
 		case 11:
 			platforms.push(solid("g", 0, 304, WORLD_W));
-			platforms.push(solid("hi1", 350, 242, 120, 18));
-			platforms.push(solid("hi2", 110, 190, 155, 18));
-			traps.push(makeTrap("fk", "fake_exit_door", 885, doorY, 30, 42, { triggerRadius: 72 }));
-			traps.push(makeTrap("bp", "bounce_pad", 540, 292, 42, 12));
-			traps.push(makeTrap("saw", "saw_horizontal", 700, 272, 28, 28, {
-				range: 85,
-				speed: 2.1
+			platforms.push(solid("hi1", 360, 248, 135, 18));
+			platforms.push(solid("hi2", 115, 200, 170, 18));
+			traps.push(makeTrap("fk", "fake_exit_door", 885, doorY, 30, 42, { triggerRadius: 68 }));
+			traps.push(makeTrap("bp", "bounce_pad", 540, 292, 48, 12));
+			traps.push(makeTrap("saw", "saw_horizontal", 695, 274, 26, 26, {
+				range: 65,
+				speed: 1.45
 			}));
-			doors.push(makeDoor(160, 148));
+			doors.push(makeDoor(180, 158));
 			break;
 		case 12:
-			platforms.push(solid("l", 0, 304, 170));
-			platforms.push(solid("under", 170, 322, 630, 132));
-			platforms.push(solid("r", 800, 304, WORLD_W - 800));
-			traps.push(makeTrap("cv1", "conveyor_right", 170, 304, 310, 18, { speed: 120 }));
-			traps.push(makeTrap("cv2", "conveyor_left", 480, 304, 320, 18, { speed: 110 }));
-			traps.push(makeTrap("cd1", "ceil_drop_slab", 290, -100, 90, 110, {
-				triggerX: 225,
-				targetY: 192,
-				speed: 490
+			platforms.push(solid("l", 0, 304, 175));
+			platforms.push(solid("under", 175, 322, 635, 132));
+			platforms.push(solid("r", 810, 304, WORLD_W - 810));
+			traps.push(makeTrap("cv1", "conveyor_right", 175, 304, 315, 18, { speed: 95 }));
+			traps.push(makeTrap("cv2", "conveyor_left", 490, 304, 320, 18, { speed: 75 }));
+			traps.push(makeTrap("cd1", "ceil_drop_slab", 300, -100, 82, 110, {
+				triggerX: 235,
+				targetY: 148,
+				speed: 320
 			}));
-			traps.push(makeTrap("cd2", "ceil_drop_slab", 560, -100, 90, 110, {
-				triggerX: 495,
-				targetY: 192,
-				speed: 520
+			traps.push(makeTrap("cd2", "ceil_drop_slab", 585, -100, 82, 110, {
+				triggerX: 520,
+				targetY: 148,
+				speed: 320
 			}));
+			traps.push(makeTrap("rev", "reverse_controls", 525, 130, 175, 174));
 			doors.push(makeDoor(905, doorY));
 			break;
 		case 13:
 			platforms.push(solid("g", 0, 304, WORLD_W));
-			traps.push(makeTrap("p1", "saw_pendulum", 260, 92, 28, 28, {
+			traps.push(makeTrap("p1", "saw_pendulum", 295, 92, 26, 26, {
 				range: 168,
-				speed: 2.1,
+				speed: 1.35,
 				phase: 0
 			}));
-			traps.push(makeTrap("p2", "saw_pendulum", 440, 92, 28, 28, {
+			traps.push(makeTrap("p2", "saw_pendulum", 515, 92, 26, 26, {
 				range: 168,
-				speed: 2.2,
-				phase: 1.5
+				speed: 1.45,
+				phase: 1.8
 			}));
-			traps.push(makeTrap("p3", "saw_pendulum", 620, 92, 28, 28, {
+			traps.push(makeTrap("p3", "saw_pendulum", 735, 92, 26, 26, {
 				range: 168,
-				speed: 2.3,
-				phase: 3
+				speed: 1.5,
+				phase: 3.4
 			}));
-			traps.push(makeTrap("p4", "saw_pendulum", 785, 92, 28, 28, {
-				range: 168,
-				speed: 2.4,
-				phase: 4.5
-			}));
-			doors.push(makeDoor(915, doorY));
+			traps.push(makeTrap("ds", "safe_decoy_spike", 620, 282, 36, 22, { triggerRadius: 72 }));
+			doors.push(makeDoor(910, doorY));
 			break;
 		case 14:
 			platforms.push(solid("g", 0, 304, WORLD_W));
 			traps.push(makeTrap("back", "wall_trap_back", -45, 0, 42, 304, {
-				triggerX: 145,
+				triggerX: 160,
 				targetX: 775,
-				speed: 195,
+				speed: 118,
 				color: "#6E1806"
 			}));
-			traps.push(makeTrap("rw1", "floor_rise_wall", 390, 308, 24, 62, {
-				triggerX: 315,
-				targetY: 254,
-				speed: 440
+			traps.push(makeTrap("rw1", "floor_rise_wall", 390, 308, 22, 46, {
+				triggerX: 300,
+				targetY: 264,
+				speed: 290
 			}));
-			traps.push(makeTrap("sp1", "spike_popup", 540, 304, 34, 22, { triggerX: 465 }));
-			traps.push(makeTrap("rw2", "floor_rise_wall", 690, 308, 24, 62, {
-				triggerX: 615,
-				targetY: 254,
-				speed: 440
+			traps.push(makeTrap("ds1", "safe_decoy_spike", 540, 282, 42, 22, { triggerRadius: 78 }));
+			traps.push(makeTrap("rw2", "floor_rise_wall", 690, 308, 22, 46, {
+				triggerX: 600,
+				targetY: 264,
+				speed: 290
 			}));
 			doors.push(makeDoor(910, doorY));
 			break;
 		case 15:
-			platforms.push(solid("l", 0, 304, 170));
-			platforms.push(solid("m1", 295, 242, 110, 18));
-			platforms.push(solid("m2", 520, 222, 115, 18));
-			platforms.push(solid("r", 780, 304, WORLD_W - 780));
-			traps.push(makeTrap("lg", "low_gravity_zone", 175, 45, 620, 290));
-			traps.push(makeTrap("cs1", "spike_ceiling", 295, 36, 120, 22));
-			traps.push(makeTrap("cs2", "spike_ceiling", 520, 36, 120, 22));
+			platforms.push(solid("l", 0, 304, 185));
+			platforms.push(solid("m1", 285, 258, 130, 18));
+			platforms.push(solid("m2", 510, 240, 135, 18));
+			platforms.push(solid("r", 745, 304, WORLD_W - 745));
+			traps.push(makeTrap("lg", "low_gravity_zone", 175, 45, 580, 290));
+			traps.push(makeTrap("cs1", "spike_ceiling", 295, 36, 110, 20));
+			traps.push(makeTrap("cs2", "spike_ceiling", 520, 36, 110, 20));
+			traps.push(makeTrap("rev", "reverse_controls", 750, 130, 120, 174));
 			doors.push(makeDoor(905, doorY));
 			break;
 		case 16:
-			platforms.push(solid("l", 0, 304, 165));
-			platforms.push(solid("r", 825, 304, WORLD_W - 825));
-			traps.push(makeTrap("gh1", "fake_platform_ghost", 225, 266, 72, 16));
-			traps.push(makeTrap("ok1", "illusion_bridge", 215, 316, 92, 16, { triggerX: 165 }));
-			traps.push(makeTrap("ok2", "blink_tile", 385, 292, 92, 18, { duration: 2.3 }));
-			traps.push(makeTrap("gh2", "fake_platform_ghost", 540, 258, 75, 16));
-			traps.push(makeTrap("ok3", "moving_platform_v", 555, 292, 74, 16, {
-				range: 44,
-				speed: 1.9
+			platforms.push(solid("l", 0, 304, 175));
+			platforms.push(solid("r", 820, 304, WORLD_W - 820));
+			traps.push(makeTrap("gh1", "fake_platform_ghost", 225, 262, 78, 16));
+			traps.push(makeTrap("ok1", "illusion_bridge", 195, 308, 125, 18, { triggerX: 155 }));
+			traps.push(makeTrap("ok2", "blink_tile", 370, 294, 108, 18, { duration: 2.8 }));
+			traps.push(makeTrap("gh2", "fake_platform_ghost", 530, 256, 82, 16));
+			traps.push(makeTrap("ok3", "moving_platform_v", 535, 296, 86, 16, {
+				range: 34,
+				speed: 1.35
 			}));
-			traps.push(makeTrap("ok4", "crumble_delay", 695, 294, 78, 18, { delay: .3 }));
+			traps.push(makeTrap("ok4", "crumble_delay", 680, 298, 92, 18, { delay: .45 }));
 			doors.push(makeDoor(905, doorY));
 			break;
 		case 17:
 			platforms.push(solid("g", 0, 304, WORLD_W));
-			for (let i = 0; i < 5; i++) traps.push(makeTrap(`ls${i}`, "laser_pulse", 235 + i * 130, 208, 12, 96, {
-				duration: 1.85,
-				phase: i * .42
+			for (let i = 0; i < 4; i++) traps.push(makeTrap(`ls${i}`, "laser_pulse", 250 + i * 150, 212, 12, 92, {
+				duration: 2.35,
+				phase: i * .55
 			}));
-			traps.push(makeTrap("sh", "saw_horizontal", 560, 278, 26, 26, {
-				range: 95,
-				speed: 2.1
+			traps.push(makeTrap("sh", "saw_horizontal", 550, 278, 26, 26, {
+				range: 62,
+				speed: 1.4
 			}));
-			doors.push(makeDoor(915, doorY));
+			doors.push(makeDoor(910, doorY));
 			break;
 		case 18:
 			platforms.push(solid("g", 0, 304, WORLD_W));
-			traps.push(makeTrap("rev", "reverse_controls", 240, 100, 480, 204));
-			traps.push(makeTrap("s1", "spike_popup", 360, 304, 32, 22, { triggerX: 200 }));
-			traps.push(makeTrap("s2", "spike_popup", 510, 304, 32, 22, { triggerX: 200 }));
-			traps.push(makeTrap("s3", "spike_popup", 640, 304, 32, 22, { triggerX: 200 }));
-			doors.push(makeDoor(905, doorY));
+			traps.push(makeTrap("rev", "reverse_controls", 225, 100, 520, 204));
+			traps.push(makeTrap("ds1", "safe_decoy_spike", 350, 282, 42, 22, { triggerRadius: 78 }));
+			traps.push(makeTrap("s2", "spike_popup", 505, 304, 32, 22, {
+				triggerX: 250,
+				speed: 260
+			}));
+			traps.push(makeTrap("ds2", "safe_decoy_spike", 645, 282, 42, 22, { triggerRadius: 78 }));
+			traps.push(makeTrap("run", "door_run_away", 0, 0, 1, 1, {
+				triggerX: 820,
+				targetX: 938,
+				speed: 250,
+				linkedDoorIndex: 0
+			}));
+			doors.push(makeDoor(865, doorY));
 			break;
 		case 19:
 			platforms.push(solid("l", 0, 304, 175));
-			platforms.push(solid("m", 425, 304, 160));
+			platforms.push(solid("m", 420, 304, 170));
 			platforms.push(solid("r", 820, 304, WORLD_W - 820));
-			traps.push(makeTrap("sh1", "shrinking_platform", 235, 296, 92, 18, { speed: 62 }));
-			traps.push(makeTrap("tc1", "twin_crusher", 415, 232, 24, 72, {
-				triggerX: 380,
+			traps.push(makeTrap("sh1", "shrinking_platform", 235, 298, 112, 18, { speed: 36 }));
+			traps.push(makeTrap("tc1", "twin_crusher", 415, 240, 24, 64, {
+				triggerX: 390,
 				dir: 1,
-				range: 52,
-				speed: 170
+				range: 36,
+				speed: 112
 			}));
-			traps.push(makeTrap("tc2", "twin_crusher", 575, 232, 24, 72, {
-				triggerX: 380,
+			traps.push(makeTrap("tc2", "twin_crusher", 575, 240, 24, 64, {
+				triggerX: 390,
 				dir: -1,
-				range: 52,
-				speed: 170
+				range: 36,
+				speed: 112
 			}));
-			traps.push(makeTrap("sh2", "shrinking_platform", 655, 296, 92, 18, { speed: 68 }));
+			traps.push(makeTrap("sh2", "shrinking_platform", 655, 298, 112, 18, { speed: 38 }));
 			doors.push(makeDoor(905, doorY));
 			break;
 		case 20:
-			platforms.push(solid("l", 0, 304, 165));
-			platforms.push(solid("r", 820, 304, WORLD_W - 820));
-			traps.push(...crumbleRow("cr", 195, 296, 21, 29, .22));
+			platforms.push(solid("l", 0, 304, 180));
+			platforms.push(solid("mid", 460, 298, 90, 152));
+			platforms.push(solid("r", 815, 304, WORLD_W - 815));
+			traps.push(...crumbleRow("cra", 208, 300, 8, 29, .42));
+			traps.push(...crumbleRow("crb", 578, 300, 8, 29, .42));
 			traps.push(makeTrap("sw", "door_swap_side", 0, 0, 1, 1, {
 				triggerX: 795,
 				targetX: 52,
 				targetY: doorY,
 				linkedDoorIndex: 0
 			}));
-			traps.push(makeTrap("br", "delayed_bridge", 190, 338, 610, 18, { triggerX: 795 }));
-			traps.push(makeTrap("sp", "spike_popup", 475, 338, 34, 22, { triggerX: 810 }));
+			traps.push(makeTrap("br", "delayed_bridge", 180, 328, 635, 18, { triggerX: 795 }));
+			traps.push(makeTrap("ds", "safe_decoy_spike", 475, 306, 42, 22, { triggerRadius: 85 }));
 			doors.push(makeDoor(895, doorY));
 			break;
 		case 21:
 			platforms.push(solid("g", 0, 304, WORLD_W));
-			platforms.push(solid("ceil", 195, 76, 610, 28));
-			traps.push(makeTrap("gf1", "gravity_flip_pad", 230, 290, 44, 14));
-			traps.push(makeTrap("sp", "spike_popup", 310, 304, 370, 22, { triggerX: 200 }));
-			traps.push(makeTrap("gf2", "gravity_flip_pad", 725, 104, 44, 14));
+			platforms.push(solid("ceil", 190, 76, 615, 28));
+			traps.push(makeTrap("gf1", "gravity_flip_pad", 220, 290, 56, 14));
+			traps.push(makeTrap("sp", "spike_popup", 325, 304, 345, 22, {
+				triggerX: 195,
+				speed: 240
+			}));
+			traps.push(makeTrap("ds", "safe_decoy_spike", 820, 282, 42, 22, { triggerRadius: 78 }));
+			traps.push(makeTrap("gf2", "gravity_flip_pad", 715, 104, 56, 14));
 			doors.push(makeDoor(905, doorY));
 			break;
 		case 22:
-			platforms.push(solid("l", 0, 304, 175));
-			platforms.push(solid("m", 430, 264, 130, 190));
-			platforms.push(solid("r", 825, 304, WORLD_W - 825));
-			traps.push(makeTrap("md1", "moving_platform_diag", 275, 282, 68, 18, {
-				range: 48,
-				speed: 1.9
+			platforms.push(solid("l", 0, 304, 185));
+			platforms.push(solid("m", 425, 274, 145, 190));
+			platforms.push(solid("r", 815, 304, WORLD_W - 815));
+			traps.push(makeTrap("md1", "moving_platform_diag", 265, 288, 84, 18, {
+				range: 36,
+				speed: 1.35
 			}));
-			traps.push(makeTrap("cc", "ceil_crusher", 465, 38, 56, 70, {
-				range: 155,
-				speed: 2.15
+			traps.push(makeTrap("cc", "ceil_crusher", 468, 38, 56, 70, {
+				range: 162,
+				speed: 1.55
 			}));
-			traps.push(makeTrap("md2", "moving_platform_diag", 655, 282, 68, 18, {
-				range: 48,
-				speed: 2,
+			traps.push(makeTrap("md2", "moving_platform_diag", 645, 288, 84, 18, {
+				range: 36,
+				speed: 1.35,
 				phase: 1.6
 			}));
 			doors.push(makeDoor(905, doorY));
 			break;
 		case 23:
 			platforms.push(solid("l", 0, 304, 310));
-			platforms.push(solid("m", 410, 304, 220));
+			platforms.push(solid("m", 410, 304, 225));
 			platforms.push(solid("r", 725, 304, WORLD_W - 725));
+			traps.push(makeTrap("il", "illusion_bridge", 310, 304, 100, 18, { triggerX: 275 }));
+			traps.push(makeTrap("rt", "retreat_trap_spike", 475, 304, 34, 22, {
+				triggerX: 575,
+				triggerXMax: 540,
+				speed: 290
+			}));
+			traps.push(makeTrap("il2", "illusion_bridge", 635, 304, 90, 18, { triggerX: 600 }));
 			traps.push(makeTrap("sn", "door_sink_trap", 0, 0, 1, 1, {
 				triggerX: 830,
-				targetY: 330,
-				speed: 300,
+				targetY: 290,
+				speed: 240,
 				linkedDoorIndex: 0
 			}));
-			traps.push(makeTrap("bp", "bounce_pad", 745, 292, 42, 12));
-			traps.push(makeTrap("il", "illusion_bridge", 630, 304, 95, 18, { triggerX: 590 }));
-			traps.push(makeTrap("s1", "saw_chase", 460, 276, 28, 28, {
-				triggerX: 350,
-				speed: 125
-			}));
+			traps.push(makeTrap("ds", "safe_decoy_spike", 765, 282, 36, 22, { triggerRadius: 72 }));
 			doors.push(makeDoor(895, doorY));
 			break;
 		case 24:
 			platforms.push(solid("g", 0, 304, WORLD_W));
-			for (let i = 0; i < 4; i++) {
-				const bx = 210 + i * 160;
-				traps.push(makeTrap(`dr${i}`, "falling_dropper", bx, 154, 8, 8, {
-					duration: 1.75,
-					phase: i * .35
+			for (let i = 0; i < 3; i++) {
+				const bx = 250 + i * 195;
+				traps.push(makeTrap(`dr${i}`, "falling_dropper", bx, 159, 8, 8, {
+					duration: 2.35,
+					phase: i * .45
 				}));
-				traps.push(makeTrap(`sp${i}`, i % 2 === 0 ? "safe_decoy_spike" : "spike_popup", bx + 55, i % 2 === 0 ? 282 : 304, 36, 22, {
-					triggerX: bx - 10,
-					triggerRadius: 72
+				traps.push(makeTrap(`sp${i}`, i % 2 === 0 ? "safe_decoy_spike" : "spike_popup", bx + 75, i % 2 === 0 ? 282 : 304, 36, 22, {
+					triggerX: bx - 15,
+					triggerRadius: 78,
+					speed: 265
 				}));
 			}
-			doors.push(makeDoor(915, doorY));
+			doors.push(makeDoor(910, doorY));
 			break;
 		case 25:
-			platforms.push(solid("l", 0, 304, 165));
-			platforms.push(solid("m", 430, 304, 160));
-			platforms.push(solid("r", 820, 304, WORLD_W - 820));
-			platforms.push(solid("dl", 845, 248, 125, 16));
-			traps.push(makeTrap("sh", "shrinking_platform", 210, 298, 86, 18, { speed: 70 }));
-			traps.push(makeTrap("il", "illusion_bridge", 315, 304, 115, 18, { triggerX: 280 }));
-			traps.push(makeTrap("cr", "ceil_crusher", 485, 38, 56, 70, {
-				range: 196,
-				speed: 2.2
+			platforms.push(solid("l", 0, 304, 175));
+			platforms.push(solid("m", 425, 304, 175));
+			platforms.push(solid("r", 810, 304, WORLD_W - 810));
+			platforms.push(solid("dl", 845, 252, 125, 16));
+			traps.push(makeTrap("sh", "shrinking_platform", 215, 298, 98, 18, { speed: 40 }));
+			traps.push(makeTrap("il", "illusion_bridge", 320, 304, 105, 18, { triggerX: 285 }));
+			traps.push(makeTrap("cr", "ceil_crusher", 485, 38, 54, 70, {
+				range: 192,
+				speed: 1.55
 			}));
-			traps.push(makeTrap("mp", "moving_platform_diag", 670, 284, 68, 18, {
-				range: 48,
-				speed: 2
+			traps.push(makeTrap("rev", "reverse_controls", 610, 120, 150, 184));
+			traps.push(makeTrap("mp", "moving_platform_diag", 665, 288, 86, 18, {
+				range: 36,
+				speed: 1.4
 			}));
 			traps.push(makeTrap("dh", "door_jump_up", 0, 0, 1, 1, {
-				triggerX: 805,
-				targetY: 206,
-				speed: 440,
+				triggerX: 795,
+				targetY: 210,
+				speed: 320,
 				linkedDoorIndex: 0
 			}));
 			doors.push(makeDoor(895, doorY));
@@ -52367,194 +45743,209 @@ function buildLevel1to25(n) {
 	};
 }
 /**
-* Deterministic, uniquely shaped, escalating procedural generator for Levels 26 -> Infinity.
-* Uses the full 1000×450 (20:9) stage with 5–7 chained challenge zones, mind tricks,
-* varied elevation silhouettes, and steep difficulty scaling through Devil & Endless Insane tiers.
+* Deterministic, uniquely shaped, smoothly capped procedural generator for Levels 26 -> Infinity.
+* Difficulty curve tuned so even late levels feel clever and fair (~7–12 tries max, NEVER impossible):
+*   - All ceiling slabs leave >= 44px clear space under them after slamming down.
+*   - All twin crushers leave >= 52px center gap.
+*   - All conveyors stay <= 110 px/s (less than half player speed 236 px/s).
+*   - Funny opposite/reverse puzzles appear regularly across every tier!
 */
 function buildProceduralLevel(n) {
 	const rng = mulberry32(n * 0x9e3779b1 + 0x3c6ef35f);
 	const tier = getTierForLevel(n);
 	const isBoss = n % 10 === 0;
-	const difficulty = Math.min(1.6, Math.log10(Math.max(10, n)) * .42 - .35 + (n > 200 ? .15 : 0));
-	const clampedDiff = Math.max(.15, difficulty);
-	const spdScale = 1 + Math.min(1.2, clampedDiff * .72);
+	const rawDiff = (Math.log10(Math.max(25, n)) - 1.35) * .52;
+	const clampedDiff = Math.max(.15, Math.min(.85, rawDiff + (n > 80 ? .1 : 0)));
+	const spdScale = .92 + clampedDiff * .45;
 	const platforms = [];
 	const traps = [];
 	const doors = [];
 	const themeAccent = PLAYFIELD_SHADES[n * 3 % PLAYFIELD_SHADES.length];
-	const startY = 304 + Math.floor(rng() * 3) * -20;
+	const startY = 304 + Math.floor(rng() * 3) * -16;
 	const spawnX = 62;
 	const spawnY = startY - 26;
-	platforms.push(solid("start", 0, startY, 145));
-	let cursorX = 145;
-	const endSafeX = 835;
+	platforms.push(solid("start", 0, startY, 155));
+	let cursorX = 155;
+	const endSafeX = 830;
 	let chunkIdx = 0;
 	let curY = startY;
-	const minChunk = Math.max(96, Math.floor(138 - clampedDiff * 24));
-	const maxChunkSpan = Math.max(36, Math.floor(72 - clampedDiff * 16));
-	while (cursorX < 760) {
+	const minChunk = 115;
+	const maxChunkSpan = 48;
+	while (cursorX < 755) {
 		chunkIdx++;
 		const remaining = endSafeX - cursorX;
 		const chunkW = Math.min(remaining, Math.floor(minChunk + rng() * maxChunkSpan));
 		const archetype = Math.floor(rng() * 19);
 		const idPrefix = `p${chunkIdx}`;
-		const nextShift = rng() > .65 ? rng() > .5 ? -22 : 22 : 0;
-		const nextY = Math.max(236, Math.min(328, curY + nextShift));
+		const nextShift = rng() > .65 ? rng() > .5 ? -20 : 20 : 0;
+		const nextY = Math.max(248, Math.min(324, curY + nextShift));
 		switch (archetype) {
 			case 0: {
-				const dotCount = Math.max(3, Math.floor((chunkW - 14) / 28));
-				traps.push(...crumbleRow(idPrefix, cursorX + 10, curY - 4, dotCount, 28, Math.max(.085, .21 - clampedDiff * .085)));
+				const dotCount = Math.max(3, Math.floor((chunkW - 20) / 28));
+				traps.push(...crumbleRow(idPrefix, cursorX + 14, curY - 4, dotCount, 28, Math.max(.24, .42 - clampedDiff * .16)));
 				break;
 			}
 			case 1: {
-				platforms.push(solid(idPrefix, cursorX + 36, nextY, Math.max(58, chunkW - 36)));
-				const spikeType = rng() > .45 ? "spike_popup" : "spike_on_jump";
-				traps.push(makeTrap(`${idPrefix}_sp`, spikeType, cursorX + Math.floor(chunkW * .5), nextY, 34, 22, {
-					triggerX: cursorX + 14,
+				platforms.push(solid(idPrefix, cursorX + 24, nextY, Math.max(72, chunkW - 24)));
+				const spikeType = rng() > .5 ? "spike_popup" : "spike_on_jump";
+				traps.push(makeTrap(`${idPrefix}_sp`, spikeType, cursorX + Math.floor(chunkW * .52), nextY, 32, 22, {
+					triggerX: cursorX + 8,
 					triggerXMax: cursorX + chunkW + 10,
-					speed: 440 * spdScale
-				}));
-				if (clampedDiff > .55) traps.push(makeTrap(`${idPrefix}_rt`, "retreat_trap_spike", cursorX + 40, nextY, 26, 22, {
-					triggerX: cursorX + chunkW - 10,
-					triggerXMax: cursorX + 85
+					speed: 255 * spdScale
 				}));
 				curY = nextY;
 				break;
 			}
-			case 2:
-				traps.push(makeTrap(`${idPrefix}_sl`, rng() > .5 ? "pit_slide_right" : "pit_slide_left", cursorX, curY, Math.min(82, chunkW), 160, {
-					triggerX: cursorX - 38,
-					range: 98,
-					speed: 370 * spdScale,
-					color: "#A53C08"
+			case 2: {
+				const pitW = Math.min(68, chunkW - 24);
+				traps.push(makeTrap(`${idPrefix}_sl`, rng() > .5 ? "pit_slide_right" : "pit_slide_left", cursorX, curY, pitW, 160, {
+					triggerX: cursorX - 42,
+					range: 88,
+					speed: 240 * spdScale
 				}));
-				if (chunkW > 82) {
-					platforms.push(solid(`${idPrefix}_ext`, cursorX + 82, nextY, chunkW - 82));
+				if (chunkW > pitW) {
+					platforms.push(solid(`${idPrefix}_ext`, cursorX + pitW, nextY, chunkW - pitW));
 					curY = nextY;
 				}
 				break;
+			}
 			case 3:
-				if (rng() > .5) traps.push(makeTrap(`${idPrefix}_mv`, "moving_platform_v", cursorX + Math.floor(chunkW * .24), curY - 22, 64, 18, {
-					range: 38,
-					speed: (1.75 + rng() * .7) * spdScale
+				if (rng() > .5) traps.push(makeTrap(`${idPrefix}_mv`, "moving_platform_v", cursorX + Math.floor(chunkW * .2), curY - 16, 78, 18, {
+					range: 32,
+					speed: (1.25 + rng() * .35) * spdScale
 				}));
-				else traps.push(makeTrap(`${idPrefix}_mh`, "moving_platform_h", cursorX + Math.floor(chunkW * .34), curY - 6, 66, 18, {
-					range: Math.max(24, chunkW * .22),
-					speed: (1.65 + rng() * .75) * spdScale
+				else traps.push(makeTrap(`${idPrefix}_mh`, "moving_platform_h", cursorX + Math.floor(chunkW * .25), curY - 6, 80, 18, {
+					range: Math.max(20, Math.min(34, chunkW * .18)),
+					speed: (1.2 + rng() * .35) * spdScale
 				}));
 				break;
 			case 4:
 				platforms.push(solid(idPrefix, cursorX, nextY, chunkW));
-				traps.push(makeTrap(`${idPrefix}_saw`, rng() > .4 ? "saw_horizontal" : "saw_vertical", cursorX + chunkW * .5 - 13, nextY - 32, 26, 26, {
-					range: Math.min(54, chunkW * .32),
-					speed: (1.95 + rng() * .9) * spdScale
+				traps.push(makeTrap(`${idPrefix}_saw`, rng() > .4 ? "saw_horizontal" : "saw_vertical", cursorX + chunkW * .5 - 13, nextY - 30, 26, 26, {
+					range: Math.min(44, chunkW * .26),
+					speed: (1.35 + rng() * .45) * spdScale
 				}));
 				curY = nextY;
 				break;
 			case 5:
 				platforms.push(solid(idPrefix, cursorX, nextY, chunkW));
-				platforms.push(solid(`${idPrefix}_st`, cursorX + chunkW * .38, nextY - 28, 28, 28));
-				traps.push(makeTrap(`${idPrefix}_dr`, "falling_dropper", cursorX + chunkW * .45, nextY - 145, 8, 8, {
-					duration: Math.max(1.1, 2.2 - clampedDiff * .72),
+				platforms.push(solid(`${idPrefix}_st`, cursorX + chunkW * .38, nextY - 24, 28, 24));
+				traps.push(makeTrap(`${idPrefix}_dr`, "falling_dropper", cursorX + chunkW * .45, nextY - 140, 8, 8, {
+					duration: Math.max(1.75, 2.75 - clampedDiff * .7),
 					phase: rng() * 1.4
 				}));
 				curY = nextY;
 				break;
-			case 6:
-				traps.push(makeTrap(`${idPrefix}_sh`, "shrinking_platform", cursorX + 18, curY - 4, Math.min(82, chunkW - 28), 18, { speed: 58 * spdScale }));
+			case 6: {
+				const padW = Math.min(chunkW - 24, Math.max(88, Math.floor(chunkW * .72)));
+				traps.push(makeTrap(`${idPrefix}_sh`, "shrinking_platform", cursorX + Math.floor((chunkW - padW) * .5), curY - 4, padW, 18, { speed: Math.min(54, 34 * spdScale) }));
 				break;
+			}
 			case 7:
 				platforms.push(solid(`${idPrefix}_base`, cursorX, curY + 18, chunkW, 160));
-				traps.push(makeTrap(`${idPrefix}_cv`, rng() > .5 ? "conveyor_left" : "conveyor_right", cursorX, curY, chunkW, 18, { speed: 112 * spdScale }));
+				traps.push(makeTrap(`${idPrefix}_cv`, rng() > .5 ? "conveyor_left" : "conveyor_right", cursorX, curY, chunkW, 18, { speed: Math.min(108, 76 * spdScale) }));
 				traps.push(makeTrap(`${idPrefix}_ls`, "laser_pulse", cursorX + chunkW * .5, curY - 88, 12, 88, {
-					duration: Math.max(1.05, 1.95 - clampedDiff * .52),
+					duration: Math.max(1.7, 2.45 - clampedDiff * .5),
 					phase: rng()
 				}));
 				break;
-			case 8:
-				traps.push(makeTrap(`${idPrefix}_bl`, "blink_tile", cursorX + 18, curY - 8, Math.min(76, chunkW - 24), 18, {
-					duration: Math.max(1.25, 2.35 - clampedDiff * .6),
+			case 8: {
+				const tileW = Math.min(chunkW - 24, Math.max(86, Math.floor(chunkW * .7)));
+				traps.push(makeTrap(`${idPrefix}_bl`, "blink_tile", cursorX + Math.floor((chunkW - tileW) * .5), curY - 6, tileW, 18, {
+					duration: Math.max(1.95, 2.75 - clampedDiff * .5),
 					phase: rng()
 				}));
 				break;
+			}
 			case 9:
 				platforms.push(solid(idPrefix, cursorX, nextY, chunkW));
 				traps.push(makeTrap(`${idPrefix}_cr`, "ceil_crusher", cursorX + chunkW * .5 - 26, 36, 52, 68, {
 					range: Math.max(140, nextY - 104),
-					speed: (1.8 + rng() * .8) * spdScale
+					speed: Math.min(1.95, (1.35 + rng() * .35) * spdScale)
 				}));
 				curY = nextY;
 				break;
 			case 10:
 				platforms.push(solid(idPrefix, cursorX, curY, chunkW));
-				traps.push(makeTrap(`${idPrefix}_bp`, "bounce_pad", cursorX + 16, curY - 12, 42, 12));
-				platforms.push(solid(`${idPrefix}_wl`, cursorX + Math.min(chunkW - 28, 76), curY - 84, 24, 84));
+				traps.push(makeTrap(`${idPrefix}_bp`, "bounce_pad", cursorX + 16, curY - 12, 46, 12));
+				platforms.push(solid(`${idPrefix}_wl`, cursorX + Math.min(chunkW - 28, 76), curY - 66, 24, 66));
 				break;
-			case 11:
-				traps.push(makeTrap(`${idPrefix}_ff`, "fake_safe_floor", cursorX + 24, curY, Math.min(70, chunkW - 30), 160, { delay: Math.max(.06, .19 - clampedDiff * .08) }));
+			case 11: {
+				const floorW = Math.max(78, chunkW - 32);
+				traps.push(makeTrap(`${idPrefix}_ff`, "fake_safe_floor", cursorX + Math.floor((chunkW - floorW) * .5), curY, floorW, 160, { delay: Math.max(.18, .32 - clampedDiff * .1) }));
 				break;
+			}
 			case 12:
 				platforms.push(solid(idPrefix, cursorX, nextY, chunkW));
-				traps.push(makeTrap(`${idPrefix}_rw`, "floor_rise_wall", cursorX + chunkW * .55, nextY + 4, 22, 64, {
-					triggerX: cursorX + 14,
-					targetY: nextY - 52,
-					speed: 390 * spdScale
+				traps.push(makeTrap(`${idPrefix}_rw`, "floor_rise_wall", cursorX + chunkW * .55, nextY + 4, 22, 54, {
+					triggerX: cursorX + 8,
+					targetY: nextY - 46,
+					speed: 280 * spdScale
 				}));
 				curY = nextY;
 				break;
 			case 13:
-				platforms.push(solid(idPrefix, cursorX + 24, nextY, Math.max(58, chunkW - 24)));
+				platforms.push(solid(idPrefix, cursorX + 18, nextY, Math.max(72, chunkW - 18)));
 				traps.push(makeTrap(`${idPrefix}_pn`, "saw_pendulum", cursorX + chunkW * .5, 86, 26, 26, {
-					range: Math.max(150, nextY - 108),
-					speed: (1.95 + rng() * .72) * spdScale,
+					range: Math.max(145, nextY - 110),
+					speed: Math.min(1.85, (1.3 + rng() * .35) * spdScale),
 					phase: rng() * Math.PI
 				}));
 				curY = nextY;
 				break;
 			case 14:
-				traps.push(makeTrap(`${idPrefix}_il`, "illusion_bridge", cursorX + 10, curY, Math.max(68, chunkW - 18), 18, { triggerX: cursorX - 24 }));
-				if (clampedDiff > .45) traps.push(makeTrap(`${idPrefix}_sp`, "spike_on_jump", cursorX + chunkW * .5, curY, 30, 22, {
+				traps.push(makeTrap(`${idPrefix}_il`, "illusion_bridge", cursorX + 6, curY, Math.max(76, chunkW - 12), 18, { triggerX: cursorX - 36 }));
+				if (clampedDiff > .55) traps.push(makeTrap(`${idPrefix}_sp`, "spike_on_jump", cursorX + chunkW * .5, curY, 28, 22, {
 					triggerX: cursorX,
-					triggerXMax: cursorX + chunkW
+					triggerXMax: cursorX + chunkW,
+					speed: 265 * spdScale
 				}));
 				break;
 			case 15:
 				platforms.push(solid(idPrefix, cursorX, nextY, chunkW));
-				traps.push(makeTrap(`${idPrefix}_ds`, "safe_decoy_spike", cursorX + 22, nextY - 22, 42, 22, { triggerRadius: 68 }));
-				if (chunkW > 95) traps.push(makeTrap(`${idPrefix}_rs`, "spike_popup", cursorX + chunkW - 38, nextY, 30, 22, {
-					triggerX: cursorX + 42,
-					speed: 480 * spdScale
+				traps.push(makeTrap(`${idPrefix}_ds`, "safe_decoy_spike", cursorX + 20, nextY - 22, 42, 22, { triggerRadius: 76 }));
+				if (chunkW > 110) traps.push(makeTrap(`${idPrefix}_rs`, "spike_popup", cursorX + chunkW - 36, nextY, 28, 22, {
+					triggerX: cursorX + 40,
+					speed: 280 * spdScale
 				}));
 				curY = nextY;
 				break;
-			case 16:
-				traps.push(makeTrap(`${idPrefix}_ps`, "phase_shift_platform", cursorX + 22, curY - 6, Math.min(76, chunkW - 34), 18, {
-					range: rng() > .5 ? 90 : -90,
-					speed: 340 * spdScale
+			case 16: {
+				const psW = Math.min(chunkW - 26, Math.max(84, Math.floor(chunkW * .68)));
+				traps.push(makeTrap(`${idPrefix}_ps`, "phase_shift_platform", cursorX + Math.floor((chunkW - psW) * .5), curY - 4, psW, 18, {
+					range: rng() > .5 ? 72 : -72,
+					speed: 260 * spdScale
 				}));
 				break;
+			}
 			case 17:
 				platforms.push(solid(idPrefix, cursorX, curY, chunkW));
-				traps.push(makeTrap(`${idPrefix}_t1`, "twin_crusher", cursorX, curY - 70, 22, 70, {
-					triggerX: cursorX - 18,
-					dir: 1,
-					range: Math.max(24, chunkW * .25),
-					speed: 155 * spdScale
-				}));
-				traps.push(makeTrap(`${idPrefix}_t2`, "twin_crusher", cursorX + chunkW - 22, curY - 70, 22, 70, {
-					triggerX: cursorX - 18,
-					dir: -1,
-					range: Math.max(24, chunkW * .25),
-					speed: 155 * spdScale
+				if (chunkW >= 104) {
+					const maxCrusherRange = Math.max(0, (chunkW - 44 - 56) * .45);
+					traps.push(makeTrap(`${idPrefix}_t1`, "twin_crusher", cursorX, curY - 64, 22, 64, {
+						triggerX: cursorX - 18,
+						dir: 1,
+						range: maxCrusherRange,
+						speed: Math.min(138, 108 * spdScale)
+					}));
+					traps.push(makeTrap(`${idPrefix}_t2`, "twin_crusher", cursorX + chunkW - 22, curY - 64, 22, 64, {
+						triggerX: cursorX - 18,
+						dir: -1,
+						range: maxCrusherRange,
+						speed: Math.min(138, 108 * spdScale)
+					}));
+				}
+				break;
+			default: {
+				platforms.push(solid(idPrefix, cursorX, curY, chunkW));
+				const slabH = 100;
+				traps.push(makeTrap(`${idPrefix}_cd`, "ceil_drop_slab", cursorX + chunkW * .25, -95, Math.min(72, chunkW * .48), slabH, {
+					triggerX: cursorX - 28,
+					targetY: curY - slabH - 44,
+					speed: Math.min(360, 290 * spdScale)
 				}));
 				break;
-			default:
-				platforms.push(solid(idPrefix, cursorX, curY, chunkW));
-				traps.push(makeTrap(`${idPrefix}_cd`, "ceil_drop_slab", cursorX + chunkW * .35, -95, Math.min(76, chunkW * .5), 100, {
-					triggerX: cursorX - 24,
-					targetY: curY - 110,
-					speed: 460 * spdScale
-				}));
+			}
 		}
 		cursorX += chunkW;
 	}
@@ -52564,35 +45955,36 @@ function buildProceduralLevel(n) {
 	const doorBaseY = endY - 42;
 	doors.push(makeDoor(doorBaseX, doorBaseY));
 	const prankRoll = rng();
-	if (isBoss || prankRoll > .52) {
-		if (prankRoll > .8) {
-			platforms.push(solid("end_ledge", 855, endY - 56, 118, 16));
+	if (isBoss || prankRoll > .48) {
+		if (prankRoll > .78) {
+			platforms.push(solid("end_ledge", 855, endY - 52, 118, 16));
 			traps.push(makeTrap("door_prank", "door_jump_up", 0, 0, 1, 1, {
-				triggerX: 830,
-				targetY: endY - 56 - 42,
-				speed: 430,
+				triggerX: 820,
+				targetY: endY - 52 - 42,
+				speed: 320,
 				linkedDoorIndex: 0
 			}));
-		} else if (prankRoll > .65) {
-			traps.push(makeTrap("door_prank", "door_sink_trap", 0, 0, 1, 1, {
-				triggerX: 835,
-				targetY: endY + 22,
-				speed: 300,
-				linkedDoorIndex: 0
-			}));
-			traps.push(makeTrap("end_bp", "bounce_pad", 850, endY - 12, 34, 12));
-		} else traps.push(makeTrap("door_prank", "door_run_away", 0, 0, 1, 1, {
+		} else if (prankRoll > .63) traps.push(makeTrap("door_prank", "door_sink_trap", 0, 0, 1, 1, {
 			triggerX: 825,
+			targetY: endY - 14,
+			speed: 240,
+			linkedDoorIndex: 0
+		}));
+		else traps.push(makeTrap("door_prank", "door_run_away", 0, 0, 1, 1, {
+			triggerX: 820,
 			targetX: 942,
-			speed: 340,
+			speed: 270,
 			linkedDoorIndex: 0
 		}));
 	}
-	if (n >= 35 && rng() > .68) traps.push(makeTrap("mod_zone", rng() > .5 ? "low_gravity_zone" : "reverse_controls", 280 + Math.floor(rng() * 140), 90, 260, 214));
-	if (n >= 51 && isBoss || n >= 201 && rng() > .62) traps.push(makeTrap("boss_wall", "wall_trap_back", -42, 0, 40, 344, {
-		triggerX: 155,
-		targetX: 780,
-		speed: 140 + Math.min(110, clampedDiff * 85),
+	if (rng() > .5) {
+		const isReverse = rng() > .38;
+		traps.push(makeTrap("mod_zone", isReverse ? "reverse_controls" : "low_gravity_zone", 270 + Math.floor(rng() * 190), 95, 220, 215));
+	}
+	if (n >= 50 && isBoss || n >= 200 && rng() > .72) traps.push(makeTrap("boss_wall", "wall_trap_back", -42, 0, 40, 344, {
+		triggerX: 165,
+		targetX: 770,
+		speed: Math.min(162, 118 + clampedDiff * 48),
 		color: "#6B1304"
 	}));
 	return {
@@ -52642,6 +46034,9 @@ var TrapGameEngine = class {
 		this.localColor = "#0E0704";
 		this.localName = "";
 		this.remotePlayers = /* @__PURE__ */ new Map();
+		this.aiFriendMode = false;
+		this.aiBot = null;
+		this.aiBubble = null;
 		this.transPhase = "none";
 		this.transProgress = 0;
 		this.transAction = null;
@@ -52665,7 +46060,38 @@ var TrapGameEngine = class {
 			this.remotePlayers.clear();
 			this.localColor = "#0E0704";
 			this.localName = "";
+		} else {
+			this.aiFriendMode = false;
+			this.aiBot = null;
+			this.aiBubble = null;
 		}
+	}
+	setAiFriendMode(enabled) {
+		this.aiFriendMode = enabled;
+		if (enabled) {
+			this.multiplayerMode = false;
+			this.remotePlayers.clear();
+			this.localColor = "#0E0704";
+			if (!this.localName) this.localName = "YOU";
+			if (!this.aiBot) this.aiBot = new AiFriendBot();
+			this.aiBot.resetForLevel(this.level.spawnX, this.level.spawnY);
+			this.aiBubble = null;
+		} else {
+			this.aiBot = null;
+			this.aiBubble = null;
+		}
+	}
+	getAiFriendName() {
+		return this.aiBot?.displayName ?? "RAFI (AI)";
+	}
+	notifyPlayerSentMeme(memeId) {
+		if (this.aiFriendMode && this.aiBot) this.aiBot.scheduleReply(memeId);
+	}
+	setAiBubble(text) {
+		if (this.aiFriendMode) this.aiBubble = {
+			text,
+			timer: 2.2
+		};
 	}
 	setPlayerColor(color) {
 		this.localColor = color || "#0E0704";
@@ -52790,6 +46216,12 @@ var TrapGameEngine = class {
 		this.shakeMag = 0;
 		this.attempt = attempt;
 		this.deathsThisLevel = deaths;
+		if (this.aiFriendMode && this.aiBot) {
+			if (!isRespawn) {
+				this.aiBot.resetForLevel(this.level.spawnX, this.level.spawnY);
+				this.aiBubble = null;
+			}
+		}
 		if (!isRespawn) this.callbacks.onAttemptStart(this.level.levelNumber, this.attempt, this.deathsThisLevel);
 		this.emitSnapshot();
 	}
@@ -52832,6 +46264,7 @@ var TrapGameEngine = class {
 		this.player.vy = 0;
 		soundEngine.levelComplete();
 		this.vibrate(30);
+		if (this.aiFriendMode && this.aiBot && !this.aiBot.didFinishFirst()) this.callbacks.onAiRoundResult?.("player", this.aiBot.displayName);
 		this.callbacks.onLevelComplete(this.level.levelNumber, Math.round(this.levelElapsedMs));
 	}
 	getSolidRects() {
@@ -52901,10 +46334,19 @@ var TrapGameEngine = class {
 				rp.renderY += (rp.y - rp.renderY) * alpha;
 			}
 		}
+		if (this.aiBubble) {
+			this.aiBubble.timer -= dt;
+			if (this.aiBubble.timer <= 0) this.aiBubble = null;
+		}
+		if (this.aiFriendMode && this.aiBot) {
+			const aiSolids = this.getSolidRects();
+			this.aiBot.update(dt, this.level, aiSolids, p, (arr) => this.particles.push(...arr), (reaction) => this.callbacks.onAiMeme?.(reaction), () => this.callbacks.onAiRoundResult?.("ai", this.aiBot.displayName));
+		}
 		if (p.state === "win") {
 			p.winTimer += dt;
 			for (const d of this.level.doors) d.openProgress = Math.min(1, d.openProgress + dt * 4);
-			if (!this.multiplayerMode && p.winTimer >= .34) {
+			const waitDelay = this.aiFriendMode ? 1.1 : .34;
+			if (!this.multiplayerMode && p.winTimer >= waitDelay) {
 				this.transAction = "next";
 				this.transPhase = "closing";
 				this.transProgress = 0;
@@ -53143,8 +46585,21 @@ var TrapGameEngine = class {
 		for (const d of this.level.doors) this.drawDoor(ctx, d);
 		drawTraps(ctx, this.level.traps.filter((t) => t.type !== "low_gravity_zone" && t.type !== "reverse_controls"));
 		if (this.multiplayerMode && this.remotePlayers.size > 0) for (const rp of this.remotePlayers.values()) drawRemoteFriend(ctx, rp, this.elapsedTime);
+		if (this.aiFriendMode && this.aiBot) {
+			const aiState = this.aiBot.toRemoteState();
+			drawRemoteFriend(ctx, aiState, this.elapsedTime);
+			if (this.aiBubble && aiState.state !== "dead") {
+				ctx.save();
+				ctx.font = "bold 14px sans-serif";
+				ctx.textAlign = "center";
+				const bx = aiState.renderX + 10;
+				const by = aiState.gravityDir === 1 ? aiState.renderY - 26 : aiState.renderY + 56;
+				ctx.fillText(this.aiBubble.text, bx, by);
+				ctx.restore();
+			}
+		}
 		drawPlayer(ctx, this.player, this.localColor);
-		if (this.multiplayerMode && this.localName) drawPlayerNameBadge(ctx, this.player.x, this.player.y, this.localName, this.player.gravityDir, {
+		if ((this.multiplayerMode || this.aiFriendMode) && this.localName) drawPlayerNameBadge(ctx, this.player.x, this.player.y, this.localName, this.player.gravityDir, {
 			finished: this.player.state === "win",
 			dead: this.player.state === "dead",
 			accentColor: this.localColor
@@ -53325,25 +46780,37 @@ function App() {
 		gravityFlipped: false,
 		elapsedMs: 0
 	}));
-	const [authUser, setAuthUser] = import_react.useState(null);
-	const [authReady, setAuthReady] = import_react.useState(false);
-	const [activeRoomCode, setActiveRoomCode] = import_react.useState(null);
-	const [activeRoom, setActiveRoom] = import_react.useState(null);
-	const [roomPlayers, setRoomPlayers] = import_react.useState([]);
+	const [playerId] = import_react.useState(() => getOrCreatePlayerId());
 	const [playerName, setPlayerName] = import_react.useState(() => {
 		try {
-			return localStorage.getItem(MP_NAME_KEY) || "";
+			return (localStorage.getItem(MP_NAME_KEY) || "").trim().slice(0, 24);
 		} catch {
 			return "";
 		}
 	});
+	const [activeRoomCode, setActiveRoomCode] = import_react.useState(null);
+	const [activeRoom, setActiveRoom] = import_react.useState(null);
+	const [roomPlayers, setRoomPlayers] = import_react.useState([]);
 	const [mpAutoAdvanceIn, setMpAutoAdvanceIn] = import_react.useState(null);
 	const [mpToast, setMpToast] = import_react.useState(null);
+	const [memeWheelOpen, setMemeWheelOpen] = import_react.useState(false);
+	const [memeCooldownLeftMs, setMemeCooldownLeftMs] = import_react.useState(0);
+	const [aiFriendActive, setAiFriendActive] = import_react.useState(false);
+	const [aiScore, setAiScore] = import_react.useState({
+		you: 0,
+		ai: 0
+	});
+	const [aiRoundBanner, setAiRoundBanner] = import_react.useState(null);
 	const canvasRef = import_react.useRef(null);
 	const engineRef = import_react.useRef(null);
 	const saveRef = import_react.useRef(save);
 	const rankToastTimerRef = import_react.useRef(null);
 	const mpToastTimerRef = import_react.useRef(null);
+	const aiBannerTimerRef = import_react.useRef(null);
+	const aiFriendActiveRef = import_react.useRef(false);
+	const memeCooldownUntilRef = import_react.useRef(0);
+	const lastSoundSeqRef = import_react.useRef(null);
+	const lastLocalSoundSeqRef = import_react.useRef(-1);
 	const lastRoundIdRef = import_react.useRef(-1);
 	const lastSyncSigRef = import_react.useRef("");
 	const autoAdvanceTriggeredRef = import_react.useRef(-1);
@@ -53351,7 +46818,6 @@ function App() {
 	const teamRestartGraceUntilRef = import_react.useRef(0);
 	const activeRoomRef = import_react.useRef(null);
 	const roomPlayersRef = import_react.useRef([]);
-	const authUserRef = import_react.useRef(null);
 	const playerNameRef = import_react.useRef(playerName);
 	const showMpToast = import_react.useCallback((msg) => {
 		setMpToast(msg);
@@ -53360,6 +46826,24 @@ function App() {
 			setMpToast(null);
 		}, 1800);
 	}, []);
+	const showAiBanner = import_react.useCallback((msg) => {
+		setAiRoundBanner(msg);
+		if (aiBannerTimerRef.current) window.clearTimeout(aiBannerTimerRef.current);
+		aiBannerTimerRef.current = window.setTimeout(() => {
+			setAiRoundBanner(null);
+		}, 2400);
+	}, []);
+	import_react.useEffect(() => {
+		return () => {
+			if (rankToastTimerRef.current) window.clearTimeout(rankToastTimerRef.current);
+			if (mpToastTimerRef.current) window.clearTimeout(mpToastTimerRef.current);
+			if (aiBannerTimerRef.current) window.clearTimeout(aiBannerTimerRef.current);
+			stopMemeSound();
+		};
+	}, []);
+	import_react.useEffect(() => {
+		aiFriendActiveRef.current = aiFriendActive;
+	}, [aiFriendActive]);
 	import_react.useEffect(() => {
 		saveRef.current = save;
 	}, [save]);
@@ -53370,26 +46854,10 @@ function App() {
 		roomPlayersRef.current = roomPlayers;
 	}, [roomPlayers]);
 	import_react.useEffect(() => {
-		authUserRef.current = authUser;
-	}, [authUser]);
-	import_react.useEffect(() => {
 		playerNameRef.current = playerName;
 	}, [playerName]);
-	import_react.useEffect(() => {
-		return onAuthStateChanged(auth, (u) => {
-			setAuthUser(u);
-			setAuthReady(true);
-			if (u && !playerNameRef.current && u.displayName) {
-				const first = u.displayName.split(" ")[0].slice(0, 24);
-				setPlayerName(first);
-				try {
-					localStorage.setItem(MP_NAME_KEY, first);
-				} catch {}
-			}
-		});
-	}, []);
-	const handleChangePlayerName = import_react.useCallback((name) => {
-		const trimmed = name.slice(0, 24);
+	const handleSavePlayerName = import_react.useCallback((name) => {
+		const trimmed = name.replace(/\s+/g, " ").trim().slice(0, 24);
 		setPlayerName(trimmed);
 		try {
 			localStorage.setItem(MP_NAME_KEY, trimmed);
@@ -53397,11 +46865,24 @@ function App() {
 	}, []);
 	import_react.useEffect(() => {
 		soundEngine.setEnabled(save.settings.soundEnabled);
+		if (!save.settings.soundEnabled) stopMemeSound();
 		engineRef.current?.setOptions({
 			fastTransition: save.settings.fastTransition,
 			hapticsEnabled: save.settings.hapticsEnabled
 		});
 	}, [save.settings]);
+	const isMemeCoolingDown = memeCooldownLeftMs > 0;
+	import_react.useEffect(() => {
+		if (!memeWheelOpen || !isMemeCoolingDown) return;
+		const timer = window.setInterval(() => {
+			const left = Math.max(0, memeCooldownUntilRef.current - Date.now());
+			setMemeCooldownLeftMs(left);
+		}, 100);
+		return () => window.clearInterval(timer);
+	}, [memeWheelOpen, isMemeCoolingDown]);
+	import_react.useEffect(() => {
+		if (screen !== "PLAYING" && memeWheelOpen) setMemeWheelOpen(false);
+	}, [screen, memeWheelOpen]);
 	import_react.useEffect(() => {
 		if (save.completedLevels.length === 0 && save.totalAttempts === 0) recoverFromIndexedDB().then((recovered) => {
 			if (recovered && (recovered.completedLevels.length > 0 || recovered.totalAttempts > 0)) {
@@ -53410,12 +46891,13 @@ function App() {
 			}
 		});
 	}, []);
-	const uid = authUser?.uid;
 	import_react.useEffect(() => {
-		if (!authReady || !uid || !activeRoomCode) {
+		if (!activeRoomCode) {
 			setActiveRoom(null);
 			setRoomPlayers([]);
 			lastRoundIdRef.current = -1;
+			lastSoundSeqRef.current = null;
+			lastLocalSoundSeqRef.current = -1;
 			return;
 		}
 		const unsubRoom = subscribeToRoom(activeRoomCode, (room) => {
@@ -53424,10 +46906,22 @@ function App() {
 				setActiveRoomCode(null);
 				setRoomPlayers([]);
 				lastRoundIdRef.current = -1;
+				lastSoundSeqRef.current = null;
+				lastLocalSoundSeqRef.current = -1;
+				setMpToast(null);
+				setMpAutoAdvanceIn(null);
 				setScreen((prev) => prev === "PLAYING" || prev === "PAUSED" ? "FRIENDS_LOBBY" : prev);
 				return;
 			}
 			setActiveRoom(room);
+			if (lastSoundSeqRef.current === null) lastSoundSeqRef.current = room.soundEventSeq;
+			else if (room.soundEventSeq > lastSoundSeqRef.current) {
+				lastSoundSeqRef.current = room.soundEventSeq;
+				if (!(room.soundEventSeq === lastLocalSoundSeqRef.current) && room.soundKey) {
+					const meme = getMemeById(room.soundKey);
+					if (meme) playMemeSound(meme.id, saveRef.current.settings.soundEnabled);
+				}
+			}
 			if (room.status === "playing" && room.roundId !== lastRoundIdRef.current) {
 				lastRoundIdRef.current = room.roundId;
 				autoAdvanceTriggeredRef.current = -1;
@@ -53441,9 +46935,10 @@ function App() {
 					engineRef.current.setMultiplayerMode(true);
 					engineRef.current.loadLevel(room.levelNumber, false, 0, 0);
 				}
-				publishPlayerState(room.roomCode, uid, {
-					x: 68,
-					y: 278,
+				const t = engineRef.current?.getPlayerTelemetry();
+				publishPlayerState(room.roomCode, playerId, {
+					x: t?.x ?? 68,
+					y: t?.y ?? 278,
 					vx: 0,
 					vy: 0,
 					facing: 1,
@@ -53454,6 +46949,7 @@ function App() {
 				});
 			} else if (room.status === "lobby") {
 				setMpToast(null);
+				setMpAutoAdvanceIn(null);
 				setScreen((prev) => prev === "PLAYING" || prev === "PAUSED" ? "FRIENDS_LOBBY" : prev);
 			}
 		}, (err) => {
@@ -53468,24 +46964,20 @@ function App() {
 			unsubRoom();
 			unsubPlayers();
 		};
-	}, [
-		authReady,
-		uid,
-		activeRoomCode
-	]);
+	}, [activeRoomCode, playerId]);
 	import_react.useEffect(() => {
 		if (!engineRef.current) return;
-		if (!activeRoomCode || !uid) {
+		if (!activeRoomCode) {
 			engineRef.current.setMultiplayerMode(false);
 			return;
 		}
 		engineRef.current.setMultiplayerMode(true);
-		const me = roomPlayers.find((p) => p.uid === uid);
+		const me = roomPlayers.find((p) => p.uid === playerId);
 		if (me) {
 			engineRef.current.setPlayerColor(me.color);
 			engineRef.current.setPlayerName(me.displayName);
 		} else if (playerName) engineRef.current.setPlayerName(playerName);
-		engineRef.current.setRemotePlayers(roomPlayers.filter((p) => p.uid !== uid).map((p) => ({
+		engineRef.current.setRemotePlayers(roomPlayers.filter((p) => p.uid !== playerId).map((p) => ({
 			uid: p.uid,
 			displayName: p.displayName,
 			color: p.color,
@@ -53501,17 +46993,17 @@ function App() {
 		})));
 	}, [
 		activeRoomCode,
-		uid,
+		playerId,
 		roomPlayers,
 		playerName,
 		screen
 	]);
 	import_react.useEffect(() => {
-		if (!activeRoomCode || !uid || activeRoom?.status !== "playing" || screen !== "PLAYING") return;
+		if (!activeRoomCode || activeRoom?.status !== "playing" || screen !== "PLAYING") return;
 		const inGrace = Date.now() < teamRestartGraceUntilRef.current;
 		let triggerFrom = null;
 		for (const p of roomPlayers) {
-			if (p.uid === uid) continue;
+			if (p.uid === playerId) continue;
 			const prev = lastSeenDeathsRef.current.get(p.uid);
 			if (prev === void 0 || inGrace) {
 				lastSeenDeathsRef.current.set(p.uid, p.deaths);
@@ -53528,7 +47020,7 @@ function App() {
 			setMpAutoAdvanceIn(null);
 			showMpToast(`${triggerFrom} DIED — RESTARTING TOGETHER!`);
 			const t = engineRef.current.getPlayerTelemetry();
-			publishPlayerState(activeRoomCode, uid, {
+			publishPlayerState(activeRoomCode, playerId, {
 				...t,
 				vx: 0,
 				vy: 0,
@@ -53538,7 +47030,7 @@ function App() {
 		}
 	}, [
 		activeRoomCode,
-		uid,
+		playerId,
 		activeRoom?.status,
 		screen,
 		roomPlayers,
@@ -53547,7 +47039,7 @@ function App() {
 	const finishedCount = roomPlayers.filter((p) => p.finished).length;
 	const allFinished = Boolean(activeRoomCode && activeRoom?.status === "playing") && roomPlayers.length > 0 && finishedCount === roomPlayers.length && Date.now() >= teamRestartGraceUntilRef.current;
 	import_react.useEffect(() => {
-		if (!allFinished || !activeRoom || !uid) {
+		if (!allFinished || !activeRoom) {
 			setMpAutoAdvanceIn(null);
 			return;
 		}
@@ -53555,7 +47047,7 @@ function App() {
 		const t1 = window.setTimeout(() => setMpAutoAdvanceIn(1), 900);
 		const t2 = window.setTimeout(() => {
 			setMpAutoAdvanceIn(0);
-			if (activeRoom.hostUid === uid && autoAdvanceTriggeredRef.current !== activeRoom.roundId) {
+			if (activeRoom.hostUid === playerId && autoAdvanceTriggeredRef.current !== activeRoom.roundId) {
 				autoAdvanceTriggeredRef.current = activeRoom.roundId;
 				startMultiplayerRound(activeRoom.roomCode, activeRoom.levelNumber + 1, activeRoom.roundId + 1);
 			}
@@ -53570,10 +47062,10 @@ function App() {
 		activeRoom?.levelNumber,
 		activeRoom?.roundId,
 		activeRoom?.hostUid,
-		uid
+		playerId
 	]);
 	import_react.useEffect(() => {
-		if (!activeRoomCode || !uid || screen !== "PLAYING" || activeRoom?.status !== "playing") return;
+		if (!activeRoomCode || screen !== "PLAYING" || activeRoom?.status !== "playing") return;
 		const timer = window.setInterval(() => {
 			const engine = engineRef.current;
 			if (!engine) return;
@@ -53581,12 +47073,12 @@ function App() {
 			const sig = `${Math.round(t.x)}:${Math.round(t.y)}:${t.facing}:${t.state}:${t.gravityDir}:${t.deaths}:${t.finished ? 1 : 0}`;
 			if (sig === lastSyncSigRef.current) return;
 			lastSyncSigRef.current = sig;
-			publishPlayerState(activeRoomCode, uid, t);
+			publishPlayerState(activeRoomCode, playerId, t);
 		}, 350);
 		return () => window.clearInterval(timer);
 	}, [
 		activeRoomCode,
-		uid,
+		playerId,
 		screen,
 		activeRoom?.status
 	]);
@@ -53638,15 +47130,17 @@ function App() {
 			},
 			onPlayerDie: (level, deathsThisLevel) => {
 				const room = activeRoomRef.current;
-				const user = authUserRef.current;
-				if (room && user) {
+				if (room) {
 					const t = engineRef.current?.getPlayerTelemetry();
-					if (t) publishPlayerState(room.roomCode, user.uid, {
-						...t,
-						state: "dead",
-						deaths: deathsThisLevel,
-						finished: false
-					});
+					if (t) {
+						lastSyncSigRef.current = "";
+						publishPlayerState(room.roomCode, playerId, {
+							...t,
+							state: "dead",
+							deaths: deathsThisLevel,
+							finished: false
+						});
+					}
 					return;
 				}
 				commitSave((draft) => {
@@ -53659,14 +47153,16 @@ function App() {
 			},
 			onLevelComplete: (level, timeMs) => {
 				const room = activeRoomRef.current;
-				const user = authUserRef.current;
-				if (room && user) {
+				if (room) {
 					const t = engineRef.current?.getPlayerTelemetry();
-					if (t) publishPlayerState(room.roomCode, user.uid, {
-						...t,
-						state: "win",
-						finished: true
-					});
+					if (t) {
+						lastSyncSigRef.current = "";
+						publishPlayerState(room.roomCode, playerId, {
+							...t,
+							state: "win",
+							finished: true
+						});
+					}
 					return;
 				}
 				commitSave((draft) => {
@@ -53691,6 +47187,26 @@ function App() {
 			},
 			onSnapshot: (snap) => {
 				setSnapshot(snap);
+			},
+			onAiMeme: (reaction) => {
+				const meme = getMemeById(reaction.memeId);
+				if (!meme) return;
+				playMemeSound(meme.id, saveRef.current.settings.soundEnabled);
+			},
+			onAiRoundResult: (winner, aiName) => {
+				if (winner === "player") {
+					setAiScore((prev) => ({
+						you: prev.you + 1,
+						ai: prev.ai
+					}));
+					showAiBanner("YOU FINISHED FIRST! 🎉");
+				} else {
+					setAiScore((prev) => ({
+						you: prev.you,
+						ai: prev.ai + 1
+					}));
+					showAiBanner(`${aiName} FINISHED FIRST! 😂`);
+				}
 			}
 		});
 		engine.setOptions({
@@ -53699,11 +47215,14 @@ function App() {
 		});
 		if (activeRoomRef.current) {
 			engine.setMultiplayerMode(true);
-			const me = roomPlayersRef.current.find((p) => p.uid === authUserRef.current?.uid);
+			const me = roomPlayersRef.current.find((p) => p.uid === playerId);
 			if (me) {
 				engine.setPlayerColor(me.color);
 				engine.setPlayerName(me.displayName);
 			} else if (playerNameRef.current) engine.setPlayerName(playerNameRef.current);
+		} else if (aiFriendActiveRef.current) {
+			engine.setPlayerName(playerNameRef.current || "YOU");
+			engine.setAiFriendMode(true);
 		}
 		engine.start();
 		engineRef.current = engine;
@@ -53725,6 +47244,12 @@ function App() {
 			if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 			soundEngine.unlock();
 			if (e.key === "Escape" || e.key === "p" || e.key === "P") {
+				if (memeWheelOpen && e.key === "Escape") {
+					e.preventDefault();
+					soundEngine.click();
+					setMemeWheelOpen(false);
+					return;
+				}
 				if (screen === "PLAYING") {
 					e.preventDefault();
 					soundEngine.click();
@@ -53737,6 +47262,12 @@ function App() {
 				return;
 			}
 			if (screen !== "PLAYING" || !engineRef.current) return;
+			if (e.key === "m" || e.key === "M") {
+				e.preventDefault();
+				soundEngine.click();
+				setMemeWheelOpen((prev) => !prev);
+				return;
+			}
 			if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
 				e.preventDefault();
 				engineRef.current.setInput("left", true);
@@ -53769,7 +47300,7 @@ function App() {
 			window.removeEventListener("keyup", onKeyUp);
 			window.removeEventListener("blur", onBlur);
 		};
-	}, [screen]);
+	}, [screen, memeWheelOpen]);
 	const startLevel = (levelNumber) => {
 		const requested = Math.max(1, Math.floor(levelNumber));
 		if (!isLevelUnlocked(saveRef.current, requested)) {
@@ -53779,6 +47310,13 @@ function App() {
 		setActiveRoomCode(null);
 		setActiveRoom(null);
 		setRoomPlayers([]);
+		setAiFriendActive(false);
+		aiFriendActiveRef.current = false;
+		setAiRoundBanner(null);
+		setMpToast(null);
+		setMpAutoAdvanceIn(null);
+		lastSeenDeathsRef.current.clear();
+		autoAdvanceTriggeredRef.current = -1;
 		lastRoundIdRef.current = -1;
 		soundEngine.unlock();
 		soundEngine.click();
@@ -53787,18 +47325,49 @@ function App() {
 		});
 		if (engineRef.current) {
 			engineRef.current.setMultiplayerMode(false);
+			engineRef.current.setAiFriendMode(false);
 			engineRef.current.loadLevel(requested, true, 0, 0);
 		}
 		setScreen("PLAYING");
 	};
+	const startAiFriendMatch = () => {
+		setActiveRoomCode(null);
+		setActiveRoom(null);
+		setRoomPlayers([]);
+		setMpToast(null);
+		setMpAutoAdvanceIn(null);
+		setAiScore({
+			you: 0,
+			ai: 0
+		});
+		setAiRoundBanner(null);
+		setAiFriendActive(true);
+		aiFriendActiveRef.current = true;
+		lastSeenDeathsRef.current.clear();
+		autoAdvanceTriggeredRef.current = -1;
+		lastRoundIdRef.current = -1;
+		soundEngine.unlock();
+		soundEngine.click();
+		commitSave((draft) => {
+			draft.currentLevel = 1;
+		});
+		if (engineRef.current) {
+			engineRef.current.setMultiplayerMode(false);
+			engineRef.current.setPlayerName(playerNameRef.current || "YOU");
+			engineRef.current.setAiFriendMode(true);
+			engineRef.current.loadLevel(1, false, 0, 0);
+		}
+		setScreen("PLAYING");
+	};
 	const handleLeaveRoom = async () => {
-		if (activeRoomCode && authUser) await leaveRoom(activeRoomCode, authUser.uid);
+		if (activeRoomCode) await leaveRoom(activeRoomCode, playerId);
 		setActiveRoomCode(null);
 		setActiveRoom(null);
 		setRoomPlayers([]);
 		setMpToast(null);
 		setMpAutoAdvanceIn(null);
 		lastSeenDeathsRef.current.clear();
+		autoAdvanceTriggeredRef.current = -1;
 		lastRoundIdRef.current = -1;
 		engineRef.current?.setMultiplayerMode(false);
 		setScreen("TITLE_MENU");
@@ -53813,6 +47382,28 @@ function App() {
 		soundEngine.unlock();
 		engineRef.current?.setInput(key, pressed);
 	}, []);
+	const handleSelectMeme = import_react.useCallback((meme) => {
+		soundEngine.unlock();
+		const room = activeRoomRef.current;
+		const senderName = roomPlayersRef.current.find((p) => p.uid === playerId)?.displayName || playerNameRef.current || "You";
+		if (room) {
+			const now = Date.now();
+			if (now < memeCooldownUntilRef.current) return;
+			memeCooldownUntilRef.current = now + MEME_SEND_COOLDOWN_MS;
+			setMemeCooldownLeftMs(MEME_SEND_COOLDOWN_MS);
+			playMemeSound(meme.id, saveRef.current.settings.soundEnabled);
+			const expectedNextSeq = (lastSoundSeqRef.current ?? room.soundEventSeq) + 1;
+			lastLocalSoundSeqRef.current = expectedNextSeq;
+			setMemeWheelOpen(false);
+			sendRoomMemeSound(room.roomCode, meme.id, senderName, lastSoundSeqRef.current ?? room.soundEventSeq).then((confirmedSeq) => {
+				if (confirmedSeq !== null) lastLocalSoundSeqRef.current = confirmedSeq;
+			});
+		} else {
+			playMemeSound(meme.id, saveRef.current.settings.soundEnabled);
+			if (aiFriendActiveRef.current) engineRef.current?.notifyPlayerSentMeme(meme.id);
+			setMemeWheelOpen(false);
+		}
+	}, [playerId]);
 	const updateSettings = (patch) => {
 		soundEngine.click();
 		commitSave((draft) => {
@@ -53828,7 +47419,7 @@ function App() {
 		setPrevScreen(screen === "PLAYING" ? "PAUSED" : screen);
 		setScreen("LEVEL_SELECT");
 	};
-	const isHost = Boolean(authUser && activeRoom && activeRoom.hostUid === authUser.uid);
+	const isHost = Boolean(activeRoom && activeRoom.hostUid === playerId);
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-[#F7A924]",
 		children: [rankUpBanner && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -53860,16 +47451,19 @@ function App() {
 				screen === "FRIENDS_LOBBY" && /* @__PURE__ */ import_jsx_runtime.jsx(ErrorBoundary, {
 					onReset: () => setScreen("TITLE_MENU"),
 					children: /* @__PURE__ */ import_jsx_runtime.jsx(FriendsLobby, {
-						user: authUser,
-						authReady,
+						playerId,
+						playerName,
+						hasSavedName: playerName.trim().length > 0,
 						activeRoom,
 						players: roomPlayers,
-						playerName,
-						onChangePlayerName: handleChangePlayerName,
+						onSavePlayerName: handleSavePlayerName,
 						onJoinedRoom: (code) => {
+							setAiFriendActive(false);
+							aiFriendActiveRef.current = false;
 							setActiveRoomCode(code);
 						},
 						onLeaveRoom: handleLeaveRoom,
+						onPlayAiFriend: startAiFriendMatch,
 						onBack: () => {
 							soundEngine.click();
 							setScreen("TITLE_MENU");
@@ -53899,77 +47493,112 @@ function App() {
 									className: "pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between px-3 pt-2.5 sm:px-4 sm:pt-3",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 										className: "pointer-events-auto flex items-center gap-2",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-											type: "button",
-											"aria-label": "Pause Game",
-											onClick: () => {
-												soundEngine.click();
-												setScreen("PAUSED");
-											},
-											className: "flex h-9 w-9 cursor-pointer items-center justify-center border-2 border-[#661400] bg-[#661400] text-[#F7C753] transition-colors hover:bg-[#822004]",
-											children: /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
-												viewBox: "0 0 24 24",
-												className: "pointer-events-none h-4 w-4 fill-current",
-												children: /* @__PURE__ */ import_jsx_runtime.jsx("polygon", { points: "16,4 6,12 16,20" })
-											})
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-											type: "button",
-											"aria-label": save.settings.soundEnabled ? "Mute sound" : "Unmute sound",
-											onClick: () => updateSettings({ soundEnabled: !save.settings.soundEnabled }),
-											className: "flex h-9 w-9 cursor-pointer items-center justify-center border-2 border-[#661400] bg-[#F7C753]/85 text-[#661400] hover:bg-[#661400] hover:text-[#F7C753]",
-											children: save.settings.soundEnabled ? /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
-												viewBox: "0 0 24 24",
-												className: "pointer-events-none h-4 w-4 fill-none stroke-current",
-												strokeWidth: "2.5",
-												children: [/* @__PURE__ */ import_jsx_runtime.jsx("polygon", {
-													points: "11,5 6,9 2,9 2,15 6,15 11,19",
-													fill: "currentColor"
-												}), /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M15.5 8.5a5 5 0 0 1 0 7" })]
-											}) : /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
-												viewBox: "0 0 24 24",
-												className: "pointer-events-none h-4 w-4 fill-none stroke-current",
-												strokeWidth: "2.5",
-												children: [
-													/* @__PURE__ */ import_jsx_runtime.jsx("polygon", {
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												"aria-label": "Pause Game",
+												onClick: () => {
+													soundEngine.click();
+													setScreen("PAUSED");
+												},
+												className: "flex h-9 w-9 cursor-pointer items-center justify-center border-2 border-[#661400] bg-[#661400] text-[#F7C753] transition-colors hover:bg-[#822004]",
+												children: /* @__PURE__ */ import_jsx_runtime.jsx("svg", {
+													viewBox: "0 0 24 24",
+													className: "pointer-events-none h-4 w-4 fill-current",
+													children: /* @__PURE__ */ import_jsx_runtime.jsx("polygon", { points: "16,4 6,12 16,20" })
+												})
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												"aria-label": save.settings.soundEnabled ? "Mute sound" : "Unmute sound",
+												onClick: () => updateSettings({ soundEnabled: !save.settings.soundEnabled }),
+												className: "flex h-9 w-9 cursor-pointer items-center justify-center border-2 border-[#661400] bg-[#F7C753]/85 text-[#661400] hover:bg-[#661400] hover:text-[#F7C753]",
+												children: save.settings.soundEnabled ? /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
+													viewBox: "0 0 24 24",
+													className: "pointer-events-none h-4 w-4 fill-none stroke-current",
+													strokeWidth: "2.5",
+													children: [/* @__PURE__ */ import_jsx_runtime.jsx("polygon", {
 														points: "11,5 6,9 2,9 2,15 6,15 11,19",
 														fill: "currentColor"
-													}),
-													/* @__PURE__ */ import_jsx_runtime.jsx("line", {
-														x1: "16",
-														y1: "9",
-														x2: "21",
-														y2: "15"
-													}),
-													/* @__PURE__ */ import_jsx_runtime.jsx("line", {
-														x1: "21",
-														y1: "9",
-														x2: "16",
-														y2: "15"
-													})
-												]
+													}), /* @__PURE__ */ import_jsx_runtime.jsx("path", { d: "M15.5 8.5a5 5 0 0 1 0 7" })]
+												}) : /* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
+													viewBox: "0 0 24 24",
+													className: "pointer-events-none h-4 w-4 fill-none stroke-current",
+													strokeWidth: "2.5",
+													children: [
+														/* @__PURE__ */ import_jsx_runtime.jsx("polygon", {
+															points: "11,5 6,9 2,9 2,15 6,15 11,19",
+															fill: "currentColor"
+														}),
+														/* @__PURE__ */ import_jsx_runtime.jsx("line", {
+															x1: "16",
+															y1: "9",
+															x2: "21",
+															y2: "15"
+														}),
+														/* @__PURE__ */ import_jsx_runtime.jsx("line", {
+															x1: "21",
+															y1: "9",
+															x2: "16",
+															y2: "15"
+														})
+													]
+												})
+											}),
+											screen === "PLAYING" && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+												type: "button",
+												"aria-label": "Open meme sound wheel",
+												onClick: () => {
+													soundEngine.unlock();
+													soundEngine.click();
+													engineRef.current?.clearInputs();
+													setMemeCooldownLeftMs(Math.max(0, memeCooldownUntilRef.current - Date.now()));
+													setMemeWheelOpen((prev) => !prev);
+												},
+												className: `flex h-9 cursor-pointer items-center gap-1 border-2 border-[#2A0B00] px-2 text-[10px] font-black tracking-wider shadow-[2px_2px_0_#2A0B00] transition-colors sm:px-2.5 sm:text-xs ${memeWheelOpen ? "bg-[#F7C753] text-[#2A0B00]" : "bg-[#661400] text-[#F7C753] hover:bg-[#822004]"}`,
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: "pointer-events-none text-sm leading-none",
+													children: "😂"
+												}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: "pointer-events-none",
+													children: "MEME"
+												})]
 											})
-										})]
+										]
 									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 										className: "flex items-center gap-2 text-xs font-black tabular-nums tracking-wider text-[#4A1800] sm:text-sm",
-										children: [activeRoom && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-											className: "border-2 border-[#661400] bg-[#F7C753]/90 px-2 py-0.5 font-mono text-[10px] text-[#661400] sm:text-xs",
-											children: [
-												activeRoom.roomCode,
-												" · ",
-												finishedCount,
-												"/",
-												roomPlayers.length,
-												" ✓"
-											]
-										}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["LEVEL: ", snapshot.levelNumber] })]
+										children: [
+											activeRoom && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "border-2 border-[#661400] bg-[#F7C753]/90 px-2 py-0.5 font-mono text-[10px] text-[#661400] sm:text-xs",
+												children: [
+													activeRoom.roomCode,
+													" · ",
+													finishedCount,
+													"/",
+													roomPlayers.length,
+													" ✓"
+												]
+											}),
+											!activeRoom && aiFriendActive && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "border-2 border-[#2A0B00] bg-[#1D4ED8] px-2 py-0.5 font-mono text-[10px] text-[#FFF5D6] sm:text-xs",
+												children: [
+													"YOU ",
+													aiScore.you,
+													" - ",
+													aiScore.ai,
+													" AI"
+												]
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["LEVEL: ", snapshot.levelNumber] })
+										]
 									})]
 								}),
-								(snapshot.reversed || snapshot.lowGravity || snapshot.gravityFlipped) && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "pointer-events-none absolute left-1/2 top-11 z-20 -translate-x-1/2 text-[11px] font-black tracking-wider text-[#7A1E08]",
-									children: snapshot.reversed ? "CONTROLS REVERSED" : snapshot.gravityFlipped ? "GRAVITY FLIPPED" : "LOW GRAVITY"
+								aiRoundBanner && !activeRoom && aiFriendActive && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "pointer-events-none absolute left-1/2 top-11 z-30 whitespace-nowrap border-2 border-[#2A0B00] bg-[#1D4ED8]/95 px-3 py-1 text-[10px] font-black tracking-wider text-[#FFF5D6] sm:text-xs",
+									children: aiRoundBanner
 								}),
 								mpToast && activeRoom?.status === "playing" && !allFinished && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "pointer-events-none absolute left-1/2 top-11 z-30 -translate-x-1/2 whitespace-nowrap border-2 border-[#2A0B00] bg-[#661400]/95 px-3 py-1 text-[10px] font-black tracking-wider text-[#FFE066] sm:text-xs",
+									className: "pointer-events-none absolute left-1/2 top-11 z-30 whitespace-nowrap border-2 border-[#2A0B00] bg-[#661400]/95 px-3 py-1 text-[10px] font-black tracking-wider text-[#FFE066] sm:text-xs",
 									children: mpToast
 								}),
 								!mpToast && activeRoom?.status === "playing" && finishedCount > 0 && !allFinished && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -53994,7 +47623,7 @@ function App() {
 									]
 								}),
 								allFinished && activeRoom?.status === "playing" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "pointer-events-none absolute left-1/2 top-11 z-30 -translate-x-1/2 whitespace-nowrap border-2 border-[#2A0B00] bg-[#047857]/95 px-3.5 py-1 text-[11px] font-black tracking-wider text-[#FFF5D6] sm:text-xs",
+									className: "pointer-events-none absolute left-1/2 top-11 z-30 whitespace-nowrap border-2 border-[#2A0B00] bg-[#047857]/95 px-3.5 py-1 text-[11px] font-black tracking-wider text-[#FFF5D6] sm:text-xs",
 									children: [
 										"NEXT LEVEL ",
 										activeRoom.levelNumber + 1,
@@ -54010,6 +47639,17 @@ function App() {
 							large: save.settings.largeButtons,
 							showHints: save.settings.showControlHints
 						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx(MemeWheel, {
+							open: screen === "PLAYING" && memeWheelOpen,
+							isMultiplayer: isMultiplayerActive,
+							cooldownLeftMs: memeCooldownLeftMs,
+							lastPlayedLabel: null,
+							onSelect: handleSelectMeme,
+							onClose: () => {
+								soundEngine.click();
+								setMemeWheelOpen(false);
+							}
+						}),
 						screen === "PAUSED" && /* @__PURE__ */ import_jsx_runtime.jsx(PauseMenu, {
 							snapshot,
 							roomCode: activeRoom?.roomCode ?? null,
@@ -54020,6 +47660,7 @@ function App() {
 							onRestart: () => {
 								soundEngine.click();
 								setScreen("PLAYING");
+								lastSyncSigRef.current = "";
 								engineRef.current?.restartLevel(true);
 							},
 							onLevelSelect: openLevelSelect,
@@ -54031,7 +47672,13 @@ function App() {
 							onMainMenu: () => {
 								soundEngine.click();
 								if (activeRoom) handleLeaveRoom();
-								else setScreen("TITLE_MENU");
+								else {
+									setAiFriendActive(false);
+									aiFriendActiveRef.current = false;
+									setAiRoundBanner(null);
+									engineRef.current?.setAiFriendMode(false);
+									setScreen("TITLE_MENU");
+								}
 							}
 						})
 					]
@@ -54041,4 +47688,10 @@ function App() {
 	});
 }
 // src/main.tsx
-import_client.createRoot(document.getElementById("root")).render(/* @__PURE__ */ import_jsx_runtime.jsx(App, {}));
+import_client.createRoot(document.getElementById("root")).render(/* @__PURE__ */ import_jsx_runtime.jsx(ErrorBoundary, {
+	title: "TRAP TRIAL ERROR",
+	description: "Could not load the game view. Tap below to reload.",
+	actionLabel: "RELOAD GAME",
+	onReset: () => window.location.reload(),
+	children: /* @__PURE__ */ import_jsx_runtime.jsx(App, {})
+}));

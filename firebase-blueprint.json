@@ -14,10 +14,10 @@
         },
         "hostUid": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
+          "minLength": 12,
+          "maxLength": 64,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "UID of the player who created the room."
+          "description": "Local player ID of the player who created the room."
         },
         "hostName": {
           "type": "string",
@@ -61,6 +61,21 @@
           "type": "integer",
           "description": "Current number of active player docs in the room subcollection (0 to 6)."
         },
+        "soundEventSeq": {
+          "type": "integer",
+          "description": "Monotonically increasing sequence counter for live meme sound broadcasts (0 to 1000000)."
+        },
+        "soundKey": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_]*$",
+          "description": "ID of the last broadcast meme sound clip, or empty string."
+        },
+        "soundSender": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Display name of the player who triggered the last meme sound, or empty string."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -84,6 +99,9 @@
         "winnerName",
         "maxPlayers",
         "playerCount",
+        "soundEventSeq",
+        "soundKey",
+        "soundSender",
         "createdAt",
         "updatedAt"
       ]
@@ -95,10 +113,10 @@
       "properties": {
         "uid": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
+          "minLength": 12,
+          "maxLength": 64,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Authenticated UID of the player matching the document ID."
+          "description": "Local player ID matching the document ID."
         },
         "displayName": {
           "type": "string",
@@ -198,7 +216,7 @@
     },
     "/rooms/{roomCode}/players/{uid}": {
       "schema": { "$ref": "RoomPlayer" },
-      "description": "Active players inside a room, readable only by room members and writable only by the owning player."
+      "description": "Active players inside a room, accessible only when the exact 6-character parent room code exists."
     }
   }
 }

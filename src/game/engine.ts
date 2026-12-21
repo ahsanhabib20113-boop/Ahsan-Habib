@@ -1,3 +1,4 @@
+import { AiFriendBot, type AiMemeReaction } from './aiFriend';
 import { soundEngine } from './audio';
 import { generateLevel } from './levels';
 import {
@@ -43,6 +44,8 @@ export interface EngineCallbacks {
   onPlayerDie: (level: number, deathsThisLevel: number) => void;
   onLevelComplete: (level: number, timeMs: number) => void;
   onSnapshot: (snap: EngineSnapshot) => void;
+  onAiMeme?: (reaction: AiMemeReaction) => void;
+  onAiRoundResult?: (winner: 'player' | 'ai', aiName: string) => void;
 }
 
 type TransitionPhase = 'none' | 'closing' | 'hold' | 'opening';
@@ -82,6 +85,11 @@ export class TrapGameEngine {
     RemotePlayerState & { renderX: number; renderY: number }
   >();
 
+  // Optional local AI Friend bot (no room code or internet required!)
+  private aiFriendMode = false;
+  private aiBot: AiFriendBot | null = null;
+  private aiBubble: { text: string; timer: number } | null = null;
+
   // Signature devil teeth/eyes transition wipe matching the reference video
   private transPhase: TransitionPhase = 'none';
   private transProgress = 0;
@@ -112,6 +120,44 @@ export class TrapGameEngine {
       this.remotePlayers.clear();
       this.localColor = '#0E0704';
       this.localName = '';
+    } else {
+      this.aiFriendMode = false;
+      this.aiBot = null;
+      this.aiBubble = null;
+    }
+  }
+
+  public setAiFriendMode(enabled: boolean) {
+    this.aiFriendMode = enabled;
+    if (enabled) {
+      this.multiplayerMode = false;
+      this.remotePlayers.clear();
+      this.localColor = '#0E0704';
+      if (!this.localName) this.localName = 'YOU';
+      if (!this.aiBot) {
+        this.aiBot = new AiFriendBot();
+      }
+      this.aiBot.resetForLevel(this.level.spawnX, this.level.spawnY);
+      this.aiBubble = null;
+    } else {
+      this.aiBot = null;
+      this.aiBubble = null;
+    }
+  }
+
+  public getAiFriendName(): string {
+    return this.aiBot?.displayName ?? 'RAFI (AI)';
+  }
+
+  public notifyPlayerSentMeme(memeId?: string) {
+    if (this.aiFriendMode && this.aiBot) {
+      this.aiBot.scheduleReply(memeId);
+    }
+  }
+
+  public setAiBubble(text: string) {
+    if (this.aiFriendMode) {
+      this.aiBubble = { text, timer: 2.2 };
     }
   }
 
@@ -265,6 +311,13 @@ export class TrapGameEngine {
     this.shakeMag = 0;
     this.attempt = attempt;
     this.deathsThisLevel = deaths;
+    if (this.aiFriendMode && this.aiBot) {
+      // Keep AI alive & racing if only the human respawned, reset fully on new level
+      if (!isRespawn) {
+        this.aiBot.resetForLevel(this.level.spawnX, this.level.spawnY);
+        this.aiBubble = null;
+      }
+    }
     if (!isRespawn) {
       this.callbacks.onAttemptStart(this.level.levelNumber, this.attempt, this.deathsThisLevel);
     }
@@ -319,6 +372,9 @@ export class TrapGameEngine {
     this.player.vy = 0;
     soundEngine.levelComplete();
     this.vibrate(30);
+    if (this.aiFriendMode && this.aiBot && !this.aiBot.didFinishFirst()) {
+      this.callbacks.onAiRoundResult?.('player', this.aiBot.displayName);
+    }
     this.callbacks.onLevelComplete(this.level.levelNumber, Math.round(this.levelElapsedMs));
   }
 
@@ -401,14 +457,35 @@ export class TrapGameEngine {
       }
     }
 
+    // Tick AI Friend bubble timer
+    if (this.aiBubble) {
+      this.aiBubble.timer -= dt;
+      if (this.aiBubble.timer <= 0) this.aiBubble = null;
+    }
+
+    // Keep AI bot playing live using real physics alongside the human!
+    if (this.aiFriendMode && this.aiBot) {
+      const aiSolids = this.getSolidRects();
+      this.aiBot.update(
+        dt,
+        this.level,
+        aiSolids,
+        p,
+        (arr) => this.particles.push(...arr),
+        (reaction) => this.callbacks.onAiMeme?.(reaction),
+        () => this.callbacks.onAiRoundResult?.('ai', this.aiBot!.displayName)
+      );
+    }
+
     if (p.state === 'win') {
       p.winTimer += dt;
       // Animate door opening glow
       for (const d of this.level.doors) {
         d.openProgress = Math.min(1, d.openProgress + dt * 4);
       }
-      // In single-player, auto-advance to next level after wipe; in multiplayer, wait for room host!
-      if (!this.multiplayerMode && p.winTimer >= 0.34) {
+      // In single-player & AI Friend mode, auto-advance smoothly; in real multiplayer, wait for room!
+      const waitDelay = this.aiFriendMode ? 1.1 : 0.34;
+      if (!this.multiplayerMode && p.winTimer >= waitDelay) {
         this.transAction = 'next';
         this.transPhase = 'closing';
         this.transProgress = 0;
@@ -754,16 +831,31 @@ export class TrapGameEngine {
     );
     drawTraps(ctx, fgTraps);
 
-    // Draw connected friends behind local player
+    // Draw connected real friends behind local player
     if (this.multiplayerMode && this.remotePlayers.size > 0) {
       for (const rp of this.remotePlayers.values()) {
         drawRemoteFriend(ctx, rp, this.elapsedTime);
       }
     }
 
-    // Draw local silhouette player on top (with floating name badge in multiplayer)
+    // Draw AI Friend bot behind local player (with floating name + occasional meme reaction emoji)
+    if (this.aiFriendMode && this.aiBot) {
+      const aiState = this.aiBot.toRemoteState();
+      drawRemoteFriend(ctx, aiState, this.elapsedTime);
+      if (this.aiBubble && aiState.state !== 'dead') {
+        ctx.save();
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        const bx = aiState.renderX + 10;
+        const by = aiState.gravityDir === 1 ? aiState.renderY - 26 : aiState.renderY + 56;
+        ctx.fillText(this.aiBubble.text, bx, by);
+        ctx.restore();
+      }
+    }
+
+    // Draw local silhouette player on top (with floating name badge in multiplayer or AI mode)
     drawPlayer(ctx, this.player, this.localColor);
-    if (this.multiplayerMode && this.localName) {
+    if ((this.multiplayerMode || this.aiFriendMode) && this.localName) {
       drawPlayerNameBadge(
         ctx,
         this.player.x,

@@ -1,21 +1,29 @@
-import type { User } from 'firebase/auth';
-import { onAuthStateChanged } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FriendsLobby } from './components/FriendsLobby';
 import { LevelSelect } from './components/LevelSelect';
+import { MemeWheel } from './components/MemeWheel';
 import { PauseMenu } from './components/PauseMenu';
 import { RankBadge } from './components/RankBadge';
 import { TitleMenu } from './components/TitleMenu';
 import { TouchControls } from './components/TouchControls';
-import { auth } from './firebase/config';
 import { soundEngine } from './game/audio';
 import { TrapGameEngine } from './game/engine';
 import { getTierForLevel } from './game/levels';
 import {
+  MEME_SEND_COOLDOWN_MS,
+  getMemeById,
+  playMemeSound,
+  stopMemeSound,
+  type MemeSound,
+} from './game/memes';
+import {
+  DISPLAY_NAME_MAX,
+  getOrCreatePlayerId,
   leaveRoom,
   publishPlayerState,
   returnRoomToLobby,
+  sendRoomMemeSound,
   startMultiplayerRound,
   subscribeToRoom,
   subscribeToRoomPlayers,
@@ -57,27 +65,36 @@ export default function App() {
     elapsedMs: 0,
   }));
 
-  // Firebase Auth & Friends Multiplayer state (completely optional; single-player stays offline)
-  const [authUser, setAuthUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
-  const [activeRoom, setActiveRoom] = useState<RoomDoc | null>(null);
-  const [roomPlayers, setRoomPlayers] = useState<RoomPlayerDoc[]>([]);
+  // Local player identity (no Google sign-in required — just save your name!)
+  const [playerId] = useState<string>(() => getOrCreatePlayerId());
   const [playerName, setPlayerName] = useState<string>(() => {
     try {
-      return localStorage.getItem(MP_NAME_KEY) || '';
+      return (localStorage.getItem(MP_NAME_KEY) || '').trim().slice(0, DISPLAY_NAME_MAX);
     } catch {
       return '';
     }
   });
+  const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
+  const [activeRoom, setActiveRoom] = useState<RoomDoc | null>(null);
+  const [roomPlayers, setRoomPlayers] = useState<RoomPlayerDoc[]>([]);
   const [mpAutoAdvanceIn, setMpAutoAdvanceIn] = useState<number | null>(null);
   const [mpToast, setMpToast] = useState<string | null>(null);
+  const [memeWheelOpen, setMemeWheelOpen] = useState(false);
+  const [memeCooldownLeftMs, setMemeCooldownLeftMs] = useState(0);
+  const [aiFriendActive, setAiFriendActive] = useState(false);
+  const [aiScore, setAiScore] = useState<{ you: number; ai: number }>({ you: 0, ai: 0 });
+  const [aiRoundBanner, setAiRoundBanner] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<TrapGameEngine | null>(null);
   const saveRef = useRef<SaveData>(save);
   const rankToastTimerRef = useRef<number | null>(null);
   const mpToastTimerRef = useRef<number | null>(null);
+  const aiBannerTimerRef = useRef<number | null>(null);
+  const aiFriendActiveRef = useRef<boolean>(false);
+  const memeCooldownUntilRef = useRef<number>(0);
+  const lastSoundSeqRef = useRef<number | null>(null);
+  const lastLocalSoundSeqRef = useRef<number>(-1);
   const lastRoundIdRef = useRef<number>(-1);
   const lastSyncSigRef = useRef<string>('');
   const autoAdvanceTriggeredRef = useRef<number>(-1);
@@ -85,7 +102,6 @@ export default function App() {
   const teamRestartGraceUntilRef = useRef<number>(0);
   const activeRoomRef = useRef<RoomDoc | null>(null);
   const roomPlayersRef = useRef<RoomPlayerDoc[]>([]);
-  const authUserRef = useRef<User | null>(null);
   const playerNameRef = useRef<string>(playerName);
 
   const showMpToast = useCallback((msg: string) => {
@@ -95,6 +111,27 @@ export default function App() {
       setMpToast(null);
     }, 1800);
   }, []);
+
+  const showAiBanner = useCallback((msg: string) => {
+    setAiRoundBanner(msg);
+    if (aiBannerTimerRef.current) window.clearTimeout(aiBannerTimerRef.current);
+    aiBannerTimerRef.current = window.setTimeout(() => {
+      setAiRoundBanner(null);
+    }, 2400);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (rankToastTimerRef.current) window.clearTimeout(rankToastTimerRef.current);
+      if (mpToastTimerRef.current) window.clearTimeout(mpToastTimerRef.current);
+      if (aiBannerTimerRef.current) window.clearTimeout(aiBannerTimerRef.current);
+      stopMemeSound();
+    };
+  }, []);
+
+  useEffect(() => {
+    aiFriendActiveRef.current = aiFriendActive;
+  }, [aiFriendActive]);
 
   useEffect(() => {
     saveRef.current = save;
@@ -109,32 +146,11 @@ export default function App() {
   }, [roomPlayers]);
 
   useEffect(() => {
-    authUserRef.current = authUser;
-  }, [authUser]);
-
-  useEffect(() => {
     playerNameRef.current = playerName;
   }, [playerName]);
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setAuthUser(u);
-      setAuthReady(true);
-      if (u && !playerNameRef.current && u.displayName) {
-        const first = u.displayName.split(' ')[0].slice(0, 24);
-        setPlayerName(first);
-        try {
-          localStorage.setItem(MP_NAME_KEY, first);
-        } catch {
-          // Ignore storage error
-        }
-      }
-    });
-    return unsub;
-  }, []);
-
-  const handleChangePlayerName = useCallback((name: string) => {
-    const trimmed = name.slice(0, 24);
+  const handleSavePlayerName = useCallback((name: string) => {
+    const trimmed = name.replace(/\s+/g, ' ').trim().slice(0, DISPLAY_NAME_MAX);
     setPlayerName(trimmed);
     try {
       localStorage.setItem(MP_NAME_KEY, trimmed);
@@ -145,11 +161,31 @@ export default function App() {
 
   useEffect(() => {
     soundEngine.setEnabled(save.settings.soundEnabled);
+    if (!save.settings.soundEnabled) {
+      stopMemeSound();
+    }
     engineRef.current?.setOptions({
       fastTransition: save.settings.fastTransition,
       hapticsEnabled: save.settings.hapticsEnabled,
     });
   }, [save.settings]);
+
+  // Smooth cooldown countdown tick while meme wheel is open in multiplayer
+  const isMemeCoolingDown = memeCooldownLeftMs > 0;
+  useEffect(() => {
+    if (!memeWheelOpen || !isMemeCoolingDown) return;
+    const timer = window.setInterval(() => {
+      const left = Math.max(0, memeCooldownUntilRef.current - Date.now());
+      setMemeCooldownLeftMs(left);
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [memeWheelOpen, isMemeCoolingDown]);
+
+  useEffect(() => {
+    if (screen !== 'PLAYING' && memeWheelOpen) {
+      setMemeWheelOpen(false);
+    }
+  }, [screen, memeWheelOpen]);
 
   useEffect(() => {
     if (save.completedLevels.length === 0 && save.totalAttempts === 0) {
@@ -167,12 +203,13 @@ export default function App() {
   }, []);
 
   // Subscribe to active multiplayer room & friends list when joined
-  const uid = authUser?.uid;
   useEffect(() => {
-    if (!authReady || !uid || !activeRoomCode) {
+    if (!activeRoomCode) {
       setActiveRoom(null);
       setRoomPlayers([]);
       lastRoundIdRef.current = -1;
+      lastSoundSeqRef.current = null;
+      lastLocalSoundSeqRef.current = -1;
       return;
     }
 
@@ -184,10 +221,28 @@ export default function App() {
           setActiveRoomCode(null);
           setRoomPlayers([]);
           lastRoundIdRef.current = -1;
+          lastSoundSeqRef.current = null;
+          lastLocalSoundSeqRef.current = -1;
+          setMpToast(null);
+          setMpAutoAdvanceIn(null);
           setScreen((prev) => (prev === 'PLAYING' || prev === 'PAUSED' ? 'FRIENDS_LOBBY' : prev));
           return;
         }
         setActiveRoom(room);
+
+        // Live meme sound receiver: skip initial snapshot on join so old memes never blast
+        if (lastSoundSeqRef.current === null) {
+          lastSoundSeqRef.current = room.soundEventSeq;
+        } else if (room.soundEventSeq > lastSoundSeqRef.current) {
+          lastSoundSeqRef.current = room.soundEventSeq;
+          const fromSelf = room.soundEventSeq === lastLocalSoundSeqRef.current;
+          if (!fromSelf && room.soundKey) {
+            const meme = getMemeById(room.soundKey);
+            if (meme) {
+              playMemeSound(meme.id, saveRef.current.settings.soundEnabled);
+            }
+          }
+        }
 
         if (room.status === 'playing' && room.roundId !== lastRoundIdRef.current) {
           lastRoundIdRef.current = room.roundId;
@@ -202,10 +257,10 @@ export default function App() {
             engineRef.current.setMultiplayerMode(true);
             engineRef.current.loadLevel(room.levelNumber, false, 0, 0);
           }
-          // Reset own player doc for the new round
-          void publishPlayerState(room.roomCode, uid, {
-            x: 68,
-            y: 278,
+          const t = engineRef.current?.getPlayerTelemetry();
+          void publishPlayerState(room.roomCode, playerId, {
+            x: t?.x ?? 68,
+            y: t?.y ?? 278,
             vx: 0,
             vy: 0,
             facing: 1,
@@ -216,6 +271,7 @@ export default function App() {
           });
         } else if (room.status === 'lobby') {
           setMpToast(null);
+          setMpAutoAdvanceIn(null);
           setScreen((prev) => (prev === 'PLAYING' || prev === 'PAUSED' ? 'FRIENDS_LOBBY' : prev));
         }
       },
@@ -238,17 +294,17 @@ export default function App() {
       unsubRoom();
       unsubPlayers();
     };
-  }, [authReady, uid, activeRoomCode]);
+  }, [activeRoomCode, playerId]);
 
-  // Push remote friends' positions into engine for smooth canvas interpolation
+  // Push remote friends' positions & local player name into engine for smooth canvas interpolation
   useEffect(() => {
     if (!engineRef.current) return;
-    if (!activeRoomCode || !uid) {
+    if (!activeRoomCode) {
       engineRef.current.setMultiplayerMode(false);
       return;
     }
     engineRef.current.setMultiplayerMode(true);
-    const me = roomPlayers.find((p) => p.uid === uid);
+    const me = roomPlayers.find((p) => p.uid === playerId);
     if (me) {
       engineRef.current.setPlayerColor(me.color);
       engineRef.current.setPlayerName(me.displayName);
@@ -257,7 +313,7 @@ export default function App() {
     }
     engineRef.current.setRemotePlayers(
       roomPlayers
-        .filter((p) => p.uid !== uid)
+        .filter((p) => p.uid !== playerId)
         .map((p) => ({
           uid: p.uid,
           displayName: p.displayName,
@@ -273,12 +329,12 @@ export default function App() {
           deaths: p.deaths,
         }))
     );
-  }, [activeRoomCode, uid, roomPlayers, playerName, screen]);
+  }, [activeRoomCode, playerId, roomPlayers, playerName, screen]);
 
   // Shared team death rule: if ANY teammate dies mid-level (even if another player already reached the door),
   // restart the current level TOGETHER for everyone!
   useEffect(() => {
-    if (!activeRoomCode || !uid || activeRoom?.status !== 'playing' || screen !== 'PLAYING') {
+    if (!activeRoomCode || activeRoom?.status !== 'playing' || screen !== 'PLAYING') {
       return;
     }
 
@@ -286,7 +342,7 @@ export default function App() {
     let triggerFrom: string | null = null;
 
     for (const p of roomPlayers) {
-      if (p.uid === uid) continue;
+      if (p.uid === playerId) continue;
       const prev = lastSeenDeathsRef.current.get(p.uid);
       if (prev === undefined || inGrace) {
         lastSeenDeathsRef.current.set(p.uid, p.deaths);
@@ -304,7 +360,7 @@ export default function App() {
       setMpAutoAdvanceIn(null);
       showMpToast(`${triggerFrom} DIED — RESTARTING TOGETHER!`);
       const t = engineRef.current.getPlayerTelemetry();
-      void publishPlayerState(activeRoomCode, uid, {
+      void publishPlayerState(activeRoomCode, playerId, {
         ...t,
         vx: 0,
         vy: 0,
@@ -312,7 +368,7 @@ export default function App() {
         finished: false,
       });
     }
-  }, [activeRoomCode, uid, activeRoom?.status, screen, roomPlayers, showMpToast]);
+  }, [activeRoomCode, playerId, activeRoom?.status, screen, roomPlayers, showMpToast]);
 
   // Auto-advance ALL players together to the next level ONLY once EVERY player reaches the door
   const finishedCount = roomPlayers.filter((p) => p.finished).length;
@@ -323,7 +379,7 @@ export default function App() {
     Date.now() >= teamRestartGraceUntilRef.current;
 
   useEffect(() => {
-    if (!allFinished || !activeRoom || !uid) {
+    if (!allFinished || !activeRoom) {
       setMpAutoAdvanceIn(null);
       return;
     }
@@ -332,7 +388,7 @@ export default function App() {
     const t1 = window.setTimeout(() => setMpAutoAdvanceIn(1), 900);
     const t2 = window.setTimeout(() => {
       setMpAutoAdvanceIn(0);
-      const isRoomHost = activeRoom.hostUid === uid;
+      const isRoomHost = activeRoom.hostUid === playerId;
       if (isRoomHost && autoAdvanceTriggeredRef.current !== activeRoom.roundId) {
         autoAdvanceTriggeredRef.current = activeRoom.roundId;
         void startMultiplayerRound(
@@ -347,11 +403,11 @@ export default function App() {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
     };
-  }, [allFinished, activeRoom?.roomCode, activeRoom?.levelNumber, activeRoom?.roundId, activeRoom?.hostUid, uid]);
+  }, [allFinished, activeRoom?.roomCode, activeRoom?.levelNumber, activeRoom?.roundId, activeRoom?.hostUid, playerId]);
 
   // Quota-safe throttled multiplayer telemetry publisher (350ms, skips no-op writes)
   useEffect(() => {
-    if (!activeRoomCode || !uid || screen !== 'PLAYING' || activeRoom?.status !== 'playing') {
+    if (!activeRoomCode || screen !== 'PLAYING' || activeRoom?.status !== 'playing') {
       return;
     }
     const timer = window.setInterval(() => {
@@ -361,11 +417,11 @@ export default function App() {
       const sig = `${Math.round(t.x)}:${Math.round(t.y)}:${t.facing}:${t.state}:${t.gravityDir}:${t.deaths}:${t.finished ? 1 : 0}`;
       if (sig === lastSyncSigRef.current) return;
       lastSyncSigRef.current = sig;
-      void publishPlayerState(activeRoomCode, uid, t);
+      void publishPlayerState(activeRoomCode, playerId, t);
     }, 350);
 
     return () => window.clearInterval(timer);
-  }, [activeRoomCode, uid, screen, activeRoom?.status]);
+  }, [activeRoomCode, playerId, screen, activeRoom?.status]);
 
   const commitSave = useCallback((mutator: (draft: SaveData) => void) => {
     const prev = saveRef.current;
@@ -424,11 +480,11 @@ export default function App() {
       },
       onPlayerDie: (level, deathsThisLevel) => {
         const room = activeRoomRef.current;
-        const user = authUserRef.current;
-        if (room && user) {
+        if (room) {
           const t = engineRef.current?.getPlayerTelemetry();
           if (t) {
-            void publishPlayerState(room.roomCode, user.uid, {
+            lastSyncSigRef.current = '';
+            void publishPlayerState(room.roomCode, playerId, {
               ...t,
               state: 'dead',
               deaths: deathsThisLevel,
@@ -447,22 +503,20 @@ export default function App() {
       },
       onLevelComplete: (level, timeMs) => {
         const room = activeRoomRef.current;
-        const user = authUserRef.current;
-        if (room && user) {
+        if (room) {
           const t = engineRef.current?.getPlayerTelemetry();
           if (t) {
-            void publishPlayerState(room.roomCode, user.uid, {
+            lastSyncSigRef.current = '';
+            void publishPlayerState(room.roomCode, playerId, {
               ...t,
               state: 'win',
               finished: true,
             });
           }
-          // Keep the exact same live unobstructed playfield for everyone until ALL finish!
           return;
         }
 
         commitSave((draft) => {
-          // Strict sequential completion verification: only accept completion of an unlocked level
           if (!isLevelUnlocked(draft, level)) return;
           const rec = ensureLevelRecord(draft, level);
           const diedBeforeOnClear = rec.deaths > 0;
@@ -490,6 +544,20 @@ export default function App() {
       onSnapshot: (snap) => {
         setSnapshot(snap);
       },
+      onAiMeme: (reaction) => {
+        const meme = getMemeById(reaction.memeId);
+        if (!meme) return;
+        playMemeSound(meme.id, saveRef.current.settings.soundEnabled);
+      },
+      onAiRoundResult: (winner, aiName) => {
+        if (winner === 'player') {
+          setAiScore((prev) => ({ you: prev.you + 1, ai: prev.ai }));
+          showAiBanner('YOU FINISHED FIRST! 🎉');
+        } else {
+          setAiScore((prev) => ({ you: prev.you, ai: prev.ai + 1 }));
+          showAiBanner(`${aiName} FINISHED FIRST! 😂`);
+        }
+      },
     });
 
     engine.setOptions({
@@ -498,13 +566,16 @@ export default function App() {
     });
     if (activeRoomRef.current) {
       engine.setMultiplayerMode(true);
-      const me = roomPlayersRef.current.find((p) => p.uid === authUserRef.current?.uid);
+      const me = roomPlayersRef.current.find((p) => p.uid === playerId);
       if (me) {
         engine.setPlayerColor(me.color);
         engine.setPlayerName(me.displayName);
       } else if (playerNameRef.current) {
         engine.setPlayerName(playerNameRef.current);
       }
+    } else if (aiFriendActiveRef.current) {
+      engine.setPlayerName(playerNameRef.current || 'YOU');
+      engine.setAiFriendMode(true);
     }
     engine.start();
     engineRef.current = engine;
@@ -527,6 +598,12 @@ export default function App() {
       soundEngine.unlock();
 
       if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        if (memeWheelOpen && e.key === 'Escape') {
+          e.preventDefault();
+          soundEngine.click();
+          setMemeWheelOpen(false);
+          return;
+        }
         if (screen === 'PLAYING') {
           e.preventDefault();
           soundEngine.click();
@@ -540,6 +617,13 @@ export default function App() {
       }
 
       if (screen !== 'PLAYING' || !engineRef.current) return;
+
+      if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        soundEngine.click();
+        setMemeWheelOpen((prev) => !prev);
+        return;
+      }
 
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         e.preventDefault();
@@ -582,7 +666,7 @@ export default function App() {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [screen]);
+  }, [screen, memeWheelOpen]);
 
   // Strict guard: impossible to enter any locked level in single-player via UI or manipulation
   const startLevel = (levelNumber: number) => {
@@ -594,6 +678,13 @@ export default function App() {
     setActiveRoomCode(null);
     setActiveRoom(null);
     setRoomPlayers([]);
+    setAiFriendActive(false);
+    aiFriendActiveRef.current = false;
+    setAiRoundBanner(null);
+    setMpToast(null);
+    setMpAutoAdvanceIn(null);
+    lastSeenDeathsRef.current.clear();
+    autoAdvanceTriggeredRef.current = -1;
     lastRoundIdRef.current = -1;
     soundEngine.unlock();
     soundEngine.click();
@@ -602,14 +693,42 @@ export default function App() {
     });
     if (engineRef.current) {
       engineRef.current.setMultiplayerMode(false);
+      engineRef.current.setAiFriendMode(false);
       engineRef.current.loadLevel(requested, true, 0, 0);
     }
     setScreen('PLAYING');
   };
 
+  const startAiFriendMatch = () => {
+    setActiveRoomCode(null);
+    setActiveRoom(null);
+    setRoomPlayers([]);
+    setMpToast(null);
+    setMpAutoAdvanceIn(null);
+    setAiScore({ you: 0, ai: 0 });
+    setAiRoundBanner(null);
+    setAiFriendActive(true);
+    aiFriendActiveRef.current = true;
+    lastSeenDeathsRef.current.clear();
+    autoAdvanceTriggeredRef.current = -1;
+    lastRoundIdRef.current = -1;
+    soundEngine.unlock();
+    soundEngine.click();
+    commitSave((draft) => {
+      draft.currentLevel = 1;
+    });
+    if (engineRef.current) {
+      engineRef.current.setMultiplayerMode(false);
+      engineRef.current.setPlayerName(playerNameRef.current || 'YOU');
+      engineRef.current.setAiFriendMode(true);
+      engineRef.current.loadLevel(1, false, 0, 0);
+    }
+    setScreen('PLAYING');
+  };
+
   const handleLeaveRoom = async () => {
-    if (activeRoomCode && authUser) {
-      await leaveRoom(activeRoomCode, authUser.uid);
+    if (activeRoomCode) {
+      await leaveRoom(activeRoomCode, playerId);
     }
     setActiveRoomCode(null);
     setActiveRoom(null);
@@ -617,6 +736,7 @@ export default function App() {
     setMpToast(null);
     setMpAutoAdvanceIn(null);
     lastSeenDeathsRef.current.clear();
+    autoAdvanceTriggeredRef.current = -1;
     lastRoundIdRef.current = -1;
     engineRef.current?.setMultiplayerMode(false);
     setScreen('TITLE_MENU');
@@ -634,6 +754,43 @@ export default function App() {
     engineRef.current?.setInput(key, pressed);
   }, []);
 
+  const handleSelectMeme = useCallback(
+    (meme: MemeSound) => {
+      soundEngine.unlock();
+      const room = activeRoomRef.current;
+      const me = roomPlayersRef.current.find((p) => p.uid === playerId);
+      const senderName = me?.displayName || playerNameRef.current || 'You';
+
+      if (room) {
+        const now = Date.now();
+        if (now < memeCooldownUntilRef.current) return;
+        memeCooldownUntilRef.current = now + MEME_SEND_COOLDOWN_MS;
+        setMemeCooldownLeftMs(MEME_SEND_COOLDOWN_MS);
+        playMemeSound(meme.id, saveRef.current.settings.soundEnabled);
+        const expectedNextSeq = (lastSoundSeqRef.current ?? room.soundEventSeq) + 1;
+        lastLocalSoundSeqRef.current = expectedNextSeq;
+        setMemeWheelOpen(false);
+        void sendRoomMemeSound(
+          room.roomCode,
+          meme.id,
+          senderName,
+          lastSoundSeqRef.current ?? room.soundEventSeq
+        ).then((confirmedSeq) => {
+          if (confirmedSeq !== null) {
+            lastLocalSoundSeqRef.current = confirmedSeq;
+          }
+        });
+      } else {
+        playMemeSound(meme.id, saveRef.current.settings.soundEnabled);
+        if (aiFriendActiveRef.current) {
+          engineRef.current?.notifyPlayerSentMeme(meme.id);
+        }
+        setMemeWheelOpen(false);
+      }
+    },
+    [playerId]
+  );
+
   const updateSettings = (patch: Partial<GameSettings>) => {
     soundEngine.click();
     commitSave((draft) => {
@@ -648,7 +805,7 @@ export default function App() {
     setScreen('LEVEL_SELECT');
   };
 
-  const isHost = Boolean(authUser && activeRoom && activeRoom.hostUid === authUser.uid);
+  const isHost = Boolean(activeRoom && activeRoom.hostUid === playerId);
 
   return (
     <div className="relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-[#F7A924]">
@@ -688,16 +845,19 @@ export default function App() {
         {screen === 'FRIENDS_LOBBY' && (
           <ErrorBoundary onReset={() => setScreen('TITLE_MENU')}>
             <FriendsLobby
-              user={authUser}
-              authReady={authReady}
+              playerId={playerId}
+              playerName={playerName}
+              hasSavedName={playerName.trim().length > 0}
               activeRoom={activeRoom}
               players={roomPlayers}
-              playerName={playerName}
-              onChangePlayerName={handleChangePlayerName}
+              onSavePlayerName={handleSavePlayerName}
               onJoinedRoom={(code) => {
+                setAiFriendActive(false);
+                aiFriendActiveRef.current = false;
                 setActiveRoomCode(code);
               }}
               onLeaveRoom={handleLeaveRoom}
+              onPlayAiFriend={startAiFriendMatch}
               onBack={() => {
                 soundEngine.click();
                 setScreen('TITLE_MENU');
@@ -763,6 +923,28 @@ export default function App() {
                       </svg>
                     )}
                   </button>
+
+                  {screen === 'PLAYING' && (
+                    <button
+                      type="button"
+                      aria-label="Open meme sound wheel"
+                      onClick={() => {
+                        soundEngine.unlock();
+                        soundEngine.click();
+                        engineRef.current?.clearInputs();
+                        setMemeCooldownLeftMs(Math.max(0, memeCooldownUntilRef.current - Date.now()));
+                        setMemeWheelOpen((prev) => !prev);
+                      }}
+                      className={`flex h-9 cursor-pointer items-center gap-1 border-2 border-[#2A0B00] px-2 text-[10px] font-black tracking-wider shadow-[2px_2px_0_#2A0B00] transition-colors sm:px-2.5 sm:text-xs ${
+                        memeWheelOpen
+                          ? 'bg-[#F7C753] text-[#2A0B00]'
+                          : 'bg-[#661400] text-[#F7C753] hover:bg-[#822004]'
+                      }`}
+                    >
+                      <span className="pointer-events-none text-sm leading-none">😂</span>
+                      <span className="pointer-events-none">MEME</span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 text-xs font-black tabular-nums tracking-wider text-[#4A1800] sm:text-sm">
@@ -771,23 +953,24 @@ export default function App() {
                       {activeRoom.roomCode} · {finishedCount}/{roomPlayers.length} ✓
                     </span>
                   )}
+                  {!activeRoom && aiFriendActive && (
+                    <span className="border-2 border-[#2A0B00] bg-[#1D4ED8] px-2 py-0.5 font-mono text-[10px] text-[#FFF5D6] sm:text-xs">
+                      YOU {aiScore.you} - {aiScore.ai} AI
+                    </span>
+                  )}
                   <span>LEVEL: {snapshot.levelNumber}</span>
                 </div>
               </div>
 
-              {(snapshot.reversed || snapshot.lowGravity || snapshot.gravityFlipped) && (
-                <div className="pointer-events-none absolute left-1/2 top-11 z-20 -translate-x-1/2 text-[11px] font-black tracking-wider text-[#7A1E08]">
-                  {snapshot.reversed
-                    ? 'CONTROLS REVERSED'
-                    : snapshot.gravityFlipped
-                    ? 'GRAVITY FLIPPED'
-                    : 'LOW GRAVITY'}
+              {aiRoundBanner && !activeRoom && aiFriendActive && (
+                <div className="pointer-events-none absolute left-1/2 top-11 z-30 whitespace-nowrap border-2 border-[#2A0B00] bg-[#1D4ED8]/95 px-3 py-1 text-[10px] font-black tracking-wider text-[#FFF5D6] sm:text-xs">
+                  {aiRoundBanner}
                 </div>
               )}
 
               {/* Subtle non-blocking top status strip (never hides the live game view!) */}
               {mpToast && activeRoom?.status === 'playing' && !allFinished && (
-                <div className="pointer-events-none absolute left-1/2 top-11 z-30 -translate-x-1/2 whitespace-nowrap border-2 border-[#2A0B00] bg-[#661400]/95 px-3 py-1 text-[10px] font-black tracking-wider text-[#FFE066] sm:text-xs">
+                <div className="pointer-events-none absolute left-1/2 top-11 z-30 whitespace-nowrap border-2 border-[#2A0B00] bg-[#661400]/95 px-3 py-1 text-[10px] font-black tracking-wider text-[#FFE066] sm:text-xs">
                   {mpToast}
                 </div>
               )}
@@ -805,10 +988,11 @@ export default function App() {
               )}
 
               {allFinished && activeRoom?.status === 'playing' && (
-                <div className="pointer-events-none absolute left-1/2 top-11 z-30 -translate-x-1/2 whitespace-nowrap border-2 border-[#2A0B00] bg-[#047857]/95 px-3.5 py-1 text-[11px] font-black tracking-wider text-[#FFF5D6] sm:text-xs">
+                <div className="pointer-events-none absolute left-1/2 top-11 z-30 whitespace-nowrap border-2 border-[#2A0B00] bg-[#047857]/95 px-3.5 py-1 text-[11px] font-black tracking-wider text-[#FFF5D6] sm:text-xs">
                   NEXT LEVEL {activeRoom.levelNumber + 1} IN {Math.max(1, mpAutoAdvanceIn ?? 1)}...
                 </div>
               )}
+
             </div>
 
             {screen === 'PLAYING' && (
@@ -818,6 +1002,18 @@ export default function App() {
                 showHints={save.settings.showControlHints}
               />
             )}
+
+            <MemeWheel
+              open={screen === 'PLAYING' && memeWheelOpen}
+              isMultiplayer={isMultiplayerActive}
+              cooldownLeftMs={memeCooldownLeftMs}
+              lastPlayedLabel={null}
+              onSelect={handleSelectMeme}
+              onClose={() => {
+                soundEngine.click();
+                setMemeWheelOpen(false);
+              }}
+            />
 
             {screen === 'PAUSED' && (
               <PauseMenu
@@ -830,6 +1026,7 @@ export default function App() {
                 onRestart={() => {
                   soundEngine.click();
                   setScreen('PLAYING');
+                  lastSyncSigRef.current = '';
                   engineRef.current?.restartLevel(true);
                 }}
                 onLevelSelect={openLevelSelect}
@@ -850,6 +1047,10 @@ export default function App() {
                   if (activeRoom) {
                     void handleLeaveRoom();
                   } else {
+                    setAiFriendActive(false);
+                    aiFriendActiveRef.current = false;
+                    setAiRoundBanner(null);
+                    engineRef.current?.setAiFriendMode(false);
                     setScreen('TITLE_MENU');
                   }
                 }}
@@ -861,4 +1062,3 @@ export default function App() {
     </div>
   );
 }
-

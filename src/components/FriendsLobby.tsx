@@ -1,7 +1,4 @@
-import type { User } from 'firebase/auth';
-import { signInWithPopup, signOut } from 'firebase/auth';
 import React, { useState } from 'react';
-import { auth, googleProvider } from '../firebase/config';
 import { soundEngine } from '../game/audio';
 import {
   DISPLAY_NAME_MAX,
@@ -19,28 +16,33 @@ import {
 import type { MultiplayerMode, RoomDoc, RoomPlayerDoc } from '../game/types';
 
 interface FriendsLobbyProps {
-  user: User | null;
-  authReady: boolean;
+  playerId: string;
+  playerName: string;
+  hasSavedName: boolean;
   activeRoom: RoomDoc | null;
   players: RoomPlayerDoc[];
-  playerName: string;
-  onChangePlayerName: (name: string) => void;
+  onSavePlayerName: (name: string) => void;
   onJoinedRoom: (roomCode: string) => void;
   onLeaveRoom: () => Promise<void>;
+  onPlayAiFriend: () => void;
   onBack: () => void;
 }
 
 export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
-  user,
-  authReady,
+  playerId,
+  playerName,
+  hasSavedName,
   activeRoom,
   players,
-  playerName,
-  onChangePlayerName,
+  onSavePlayerName,
   onJoinedRoom,
   onLeaveRoom,
+  onPlayAiFriend,
   onBack,
 }) => {
+  const [friendChoice, setFriendChoice] = useState<'chooser' | 'real'>(activeRoom ? 'real' : 'chooser');
+  const [nameDraft, setNameDraft] = useState(playerName);
+  const [editingName, setEditingName] = useState(!hasSavedName);
   const [joinCode, setJoinCode] = useState('');
   const [createMode, setCreateMode] = useState<MultiplayerMode>('coop');
   const [createLevel, setCreateLevel] = useState(1);
@@ -48,40 +50,38 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const handleSignIn = async () => {
+  const handleSaveName = (e?: React.FormEvent) => {
+    e?.preventDefault();
     soundEngine.click();
     setErrorMsg(null);
-    setBusy(true);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sign-in cancelled.';
-      if (msg.includes('popup-blocked')) {
-        setErrorMsg('Popup blocked. Allow popups and try again.');
-      } else {
-        setErrorMsg('Could not sign in with Google. Please try again.');
-      }
-    } finally {
-      setBusy(false);
+    const cleaned = nameDraft.replace(/\s+/g, ' ').trim().slice(0, DISPLAY_NAME_MAX);
+    if (!cleaned) {
+      setErrorMsg('Please enter your name first.');
+      return;
     }
+    onSavePlayerName(cleaned);
+    setNameDraft(cleaned);
+    setEditingName(false);
   };
 
   const handleCreate = async () => {
-    if (!user) return;
     soundEngine.click();
     setErrorMsg(null);
+    const safeName = sanitizeDisplayName(playerName, '');
+    if (!safeName) {
+      setEditingName(true);
+      setErrorMsg('Please enter and save your name first.');
+      return;
+    }
     setBusy(true);
     try {
-      const safeName = sanitizeDisplayName(
-        playerName || user.displayName?.split(' ')[0] || 'Host',
-        'Host'
-      );
-      onChangePlayerName(safeName);
-      const code = await createRoom(user, safeName, createLevel, createMode);
+      const code = await createRoom(playerId, safeName, createLevel, createMode);
       onJoinedRoom(code);
-      await copyTextToClipboard(code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      const ok = await copyTextToClipboard(code);
+      if (ok) {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to create room.');
     } finally {
@@ -90,9 +90,14 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
   };
 
   const handleJoin = async () => {
-    if (!user) return;
     soundEngine.click();
     setErrorMsg(null);
+    const safeName = sanitizeDisplayName(playerName, '');
+    if (!safeName) {
+      setEditingName(true);
+      setErrorMsg('Please enter and save your name first.');
+      return;
+    }
     const cleaned = sanitizeRoomCode(joinCode);
     if (cleaned.length !== ROOM_CODE_LENGTH) {
       setErrorMsg('Enter a 6-character room code.');
@@ -100,12 +105,7 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
     }
     setBusy(true);
     try {
-      const safeName = sanitizeDisplayName(
-        playerName || user.displayName?.split(' ')[0] || 'Player',
-        'Player'
-      );
-      onChangePlayerName(safeName);
-      const res = await joinRoom(user, safeName, cleaned);
+      const res = await joinRoom(playerId, safeName, cleaned);
       if (res.ok) {
         onJoinedRoom(res.roomCode);
         setJoinCode('');
@@ -161,8 +161,8 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
     }
   };
 
-  const isHost = Boolean(user && activeRoom && activeRoom.hostUid === user.uid);
-  const myPlayer = user ? players.find((p) => p.uid === user.uid) : undefined;
+  const isHost = Boolean(activeRoom && activeRoom.hostUid === playerId);
+  const myPlayer = players.find((p) => p.uid === playerId);
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#F7C753]">
@@ -174,6 +174,9 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
             soundEngine.click();
             if (activeRoom) {
               void onLeaveRoom();
+            } else if (friendChoice === 'real') {
+              setFriendChoice('chooser');
+              setErrorMsg(null);
             } else {
               onBack();
             }
@@ -184,78 +187,145 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
         </button>
 
         <h2 className="pixel-text text-sm tracking-wider text-[#F7C753] sm:text-lg">
-          {activeRoom ? 'FRIENDS ROOM' : 'PLAY WITH FRIENDS'}
+          {activeRoom
+            ? 'FRIENDS ROOM'
+            : friendChoice === 'chooser'
+            ? 'FRIEND MODE'
+            : 'PLAY WITH REAL FRIEND'}
         </h2>
 
-        {user ? (
+        {!activeRoom && friendChoice === 'real' && hasSavedName && !editingName ? (
           <button
             type="button"
             onClick={() => {
               soundEngine.click();
-              void signOut(auth);
+              setNameDraft(playerName);
+              setEditingName(true);
+              setErrorMsg(null);
             }}
             className="cursor-pointer border border-[#F7C753]/60 px-2 py-1 text-[10px] font-bold text-[#F7C753] hover:bg-[#822004]"
           >
-            LOG OUT
+            EDIT NAME
           </button>
         ) : (
-          <div className="w-14" />
+          <div className="w-16" />
         )}
       </div>
 
       {/* Scrollable body */}
       <div className="retro-scroll flex flex-1 flex-col items-center overflow-y-auto px-4 py-4">
-        {!authReady && (
-          <div className="my-auto text-sm font-black tracking-wider text-[#5A1E04]">
-            CONNECTING...
+        {/* Two-option Friend Mode Chooser */}
+        {!activeRoom && friendChoice === 'chooser' && (
+          <div className="my-auto grid w-full max-w-[560px] grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.click();
+                setFriendChoice('real');
+              }}
+              className="pixel-border pixel-border-pressed flex cursor-pointer flex-col items-center justify-between gap-2 bg-[#EBB035] p-5 text-center transition-colors hover:bg-[#F2BE48]"
+            >
+              <span className="text-3xl leading-none">👥</span>
+              <div>
+                <div className="pixel-text text-sm text-[#661400] sm:text-base">
+                  PLAY WITH REAL FRIEND
+                </div>
+                <p className="mt-1.5 text-[11px] font-bold leading-snug text-[#4A1800]">
+                  Create or join a 6-letter room code and play live together.
+                </p>
+              </div>
+              <span className="pixel-text mt-1 w-full border-2 border-[#2A0B00] bg-[#6D1800] py-2 text-xs text-[#F7C753]">
+                ROOM CODE
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.click();
+                onPlayAiFriend();
+              }}
+              className="pixel-border pixel-border-pressed flex cursor-pointer flex-col items-center justify-between gap-2 bg-[#F2B83B] p-5 text-center transition-colors hover:bg-[#F7CA5E]"
+            >
+              <span className="text-3xl leading-none">🤖</span>
+              <div>
+                <div className="pixel-text text-sm text-[#1D4ED8] sm:text-base">
+                  PLAY WITH AI FRIEND
+                </div>
+                <p className="mt-1.5 text-[11px] font-bold leading-snug text-[#4A1800]">
+                  Start right away with no room code. Race &amp; laugh with funny meme reactions!
+                </p>
+              </div>
+              <span className="pixel-text mt-1 w-full border-2 border-[#2A0B00] bg-[#1D4ED8] py-2 text-xs text-[#FFF5D6]">
+                START NOW
+              </span>
+            </button>
           </div>
         )}
 
-        {/* Signed out gate */}
-        {authReady && !user && (
-          <div className="pixel-border my-auto w-full max-w-[380px] bg-[#F2B83B] p-5 text-center">
+        {/* Simple Name Setup Card (NO sign-up / NO Google login) */}
+        {!activeRoom && friendChoice === 'real' && editingName && (
+          <form
+            onSubmit={handleSaveName}
+            className="pixel-border my-auto w-full max-w-[380px] bg-[#F2B83B] p-5 text-center"
+          >
             <div className="pixel-text text-base text-[#661400] sm:text-lg">
-              ONLINE ROOMS
+              ENTER YOUR NAME
             </div>
-            <p className="mt-2 text-xs font-bold leading-relaxed text-[#4A1800]">
-              Sign in once to create a room code or paste a friend&apos;s code and play Trap Trial together in real time.
+            <p className="mt-1.5 text-xs font-bold leading-relaxed text-[#4A1800]">
+              Save your nickname to play with friends using a room code. No sign-up needed!
             </p>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleSignIn}
-              className="pixel-text pixel-border pixel-border-pressed mt-4 w-full cursor-pointer bg-[#6D1800] py-3 text-sm text-[#F7C753] disabled:opacity-60"
-            >
-              {busy ? 'SIGNING IN...' : 'SIGN IN WITH GOOGLE'}
-            </button>
+            <input
+              type="text"
+              autoFocus
+              maxLength={DISPLAY_NAME_MAX}
+              value={nameDraft}
+              onChange={(e) => {
+                setNameDraft(e.target.value);
+                if (errorMsg) setErrorMsg(null);
+              }}
+              placeholder="Your name"
+              className="mt-4 w-full border-[3px] border-[#4A1800] bg-[#FFF5D6] px-3 py-2.5 text-center text-base font-black text-[#2A0B00] outline-none"
+            />
             {errorMsg && (
               <div className="mt-3 border-2 border-[#7A1E08] bg-[#FFF2D0] px-2 py-1.5 text-[11px] font-bold text-[#7A1E08]">
                 {errorMsg}
               </div>
             )}
-          </div>
+            <button
+              type="submit"
+              className="pixel-text pixel-border pixel-border-pressed mt-4 w-full cursor-pointer bg-[#6D1800] py-3 text-sm text-[#F7C753]"
+            >
+              SAVE
+            </button>
+          </form>
         )}
 
-        {/* Signed in, not in a room yet: CREATE or JOIN */}
-        {authReady && user && !activeRoom && (
+        {/* Saved name, not in a room yet: CREATE or JOIN */}
+        {!activeRoom && friendChoice === 'real' && !editingName && (
           <div className="flex w-full max-w-[540px] flex-col gap-3">
-            {/* Nickname bar */}
-            <div className="pixel-border flex items-center gap-2 bg-[#F2B83B] px-3 py-2">
-              <label
-                htmlFor="mp-nickname"
-                className="shrink-0 text-[11px] font-black tracking-wider text-[#5A1E04]"
+            {/* Compact saved player badge */}
+            <div className="pixel-border flex items-center justify-between bg-[#F2B83B] px-3 py-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-black tracking-wider text-[#5A1E04]">
+                  PLAYER:
+                </span>
+                <span className="pixel-text text-xs text-[#2A0B00] sm:text-sm">
+                  {playerName}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.click();
+                  setNameDraft(playerName);
+                  setEditingName(true);
+                  setErrorMsg(null);
+                }}
+                className="cursor-pointer border-2 border-[#4A1800] bg-[#F7C753] px-2 py-0.5 text-[10px] font-black text-[#2A0B00] hover:bg-[#FFE066]"
               >
-                YOUR NAME:
-              </label>
-              <input
-                id="mp-nickname"
-                type="text"
-                maxLength={DISPLAY_NAME_MAX}
-                value={playerName}
-                onChange={(e) => onChangePlayerName(e.target.value)}
-                placeholder="Your nickname"
-                className="w-full border-2 border-[#5A1E04] bg-[#FFF5D6] px-2 py-1 text-xs font-black text-[#2A0B00] outline-none"
-              />
+                CHANGE
+              </button>
             </div>
 
             {errorMsg && (
@@ -278,20 +348,6 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
                       type="button"
                       onClick={() => {
                         soundEngine.click();
-                        setCreateMode('race');
-                      }}
-                      className={`flex-1 cursor-pointer border-2 border-[#4A1800] py-1 text-[10px] font-black ${
-                        createMode === 'race'
-                          ? 'bg-[#661400] text-[#F7C753]'
-                          : 'bg-[#F7C753] text-[#4A1800]'
-                      }`}
-                    >
-                      RACE
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.click();
                         setCreateMode('coop');
                       }}
                       className={`flex-1 cursor-pointer border-2 border-[#4A1800] py-1 text-[10px] font-black ${
@@ -301,6 +357,20 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
                       }`}
                     >
                       CO-OP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.click();
+                        setCreateMode('race');
+                      }}
+                      className={`flex-1 cursor-pointer border-2 border-[#4A1800] py-1 text-[10px] font-black ${
+                        createMode === 'race'
+                          ? 'bg-[#661400] text-[#F7C753]'
+                          : 'bg-[#F7C753] text-[#4A1800]'
+                      }`}
+                    >
+                      RACE
                     </button>
                   </div>
 
@@ -379,7 +449,7 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
         )}
 
         {/* Inside active Room Lobby */}
-        {authReady && user && activeRoom && (
+        {activeRoom && (
           <div className="flex w-full max-w-[560px] flex-col gap-3">
             {/* Big Shareable Room Code Card */}
             <div className="pixel-border flex flex-wrap items-center justify-between gap-2 bg-[#661400] px-4 py-3 text-[#F7C753]">
@@ -431,7 +501,7 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
                         />
                         <span className="text-xs font-black text-[#2A0B00]">
                           {pl.displayName}
-                          {pl.uid === user.uid ? ' (YOU)' : ''}
+                          {pl.uid === playerId ? ' (YOU)' : ''}
                         </span>
                       </div>
                       <span
@@ -468,19 +538,6 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
                         <button
                           type="button"
                           onClick={() =>
-                            void updateRoomHostSettings(activeRoom.roomCode, { mode: 'race' })
-                          }
-                          className={`flex-1 cursor-pointer border-2 border-[#4A1800] py-1 text-[10px] font-black ${
-                            activeRoom.mode === 'race'
-                              ? 'bg-[#661400] text-[#F7C753]'
-                              : 'bg-[#F7C753] text-[#4A1800]'
-                          }`}
-                        >
-                          RACE
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
                             void updateRoomHostSettings(activeRoom.roomCode, { mode: 'coop' })
                           }
                           className={`flex-1 cursor-pointer border-2 border-[#4A1800] py-1 text-[10px] font-black ${
@@ -490,6 +547,19 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
                           }`}
                         >
                           CO-OP
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void updateRoomHostSettings(activeRoom.roomCode, { mode: 'race' })
+                          }
+                          className={`flex-1 cursor-pointer border-2 border-[#4A1800] py-1 text-[10px] font-black ${
+                            activeRoom.mode === 'race'
+                              ? 'bg-[#661400] text-[#F7C753]'
+                              : 'bg-[#F7C753] text-[#4A1800]'
+                          }`}
+                        >
+                          RACE
                         </button>
                       </div>
                       <div className="flex items-center justify-between text-[11px] font-black text-[#4A1800]">
@@ -540,9 +610,7 @@ export const FriendsLobby: React.FC<FriendsLobbyProps> = ({
                     type="button"
                     onClick={() => {
                       soundEngine.click();
-                      if (user) {
-                        void setPlayerReady(activeRoom.roomCode, user.uid, !myPlayer?.ready);
-                      }
+                      void setPlayerReady(activeRoom.roomCode, playerId, !myPlayer?.ready);
                     }}
                     className={`pixel-text pixel-border pixel-border-pressed w-full cursor-pointer py-3 text-sm ${
                       myPlayer?.ready
